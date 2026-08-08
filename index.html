@@ -1,0 +1,2209 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>拼豆圖轉換器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", "Microsoft JhengHei", system-ui, sans-serif;
+    font-size: 14px; color: #333; background: #f0f2f5;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 16px; background: #2b3a55; color: #fff; flex: 0 0 auto;
+  }
+  header h1 { font-size: 17px; font-weight: 600; margin-right: auto; }
+  header button {
+    background: #46608c; color: #fff; border: none; border-radius: 6px;
+    padding: 6px 12px; cursor: pointer; font-size: 13px;
+  }
+  header button:hover { background: #5a76a5; }
+  #app { flex: 1 1 auto; display: flex; min-height: 0; }
+  aside {
+    background: #fff; overflow-y: auto; flex: 0 0 auto;
+    padding: 12px; border-right: 1px solid #ddd;
+  }
+  #left { width: 272px; }
+  #right { width: 250px; border-right: none; border-left: 1px solid #ddd; }
+  main { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+  section { margin-bottom: 16px; }
+  section h2 {
+    font-size: 13px; font-weight: 700; color: #2b3a55;
+    border-bottom: 2px solid #e3e7ee; padding-bottom: 4px; margin-bottom: 8px;
+  }
+  .row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+  .row label { flex: 0 0 auto; color: #555; }
+  input[type=number] {
+    width: 60px; padding: 3px 5px; border: 1px solid #ccc; border-radius: 4px;
+  }
+  input[type=range] { flex: 1 1 auto; min-width: 60px; }
+  .val { width: 34px; text-align: right; color: #777; font-variant-numeric: tabular-nums; }
+  button.btn {
+    background: #eef1f6; border: 1px solid #c9d2e0; border-radius: 6px;
+    padding: 5px 10px; cursor: pointer; font-size: 13px; color: #333;
+  }
+  button.btn:hover { background: #dfe6f0; }
+  button.btn.primary { background: #2f6fed; border-color: #2f6fed; color: #fff; font-weight: 600; }
+  button.btn.primary:hover { background: #245cd0; }
+  button.btn.active { background: #2b3a55; border-color: #2b3a55; color: #fff; }
+  #dropZone {
+    border: 2px dashed #b8c2d4; border-radius: 8px; padding: 14px;
+    text-align: center; color: #778; cursor: pointer; background: #fafbfd;
+  }
+  #dropZone.drag { border-color: #2f6fed; background: #eef4ff; }
+  #thumb { max-width: 100%; max-height: 110px; display: none; margin: 8px auto 0; border-radius: 4px; }
+  #palGrid {
+    display: grid; grid-template-columns: repeat(auto-fill, 22px); gap: 4px;
+    max-height: 300px; overflow-y: auto; padding: 2px;
+  }
+  .sw {
+    width: 22px; height: 22px; border-radius: 50%; cursor: pointer;
+    border: 2px solid rgba(0,0,0,.15); position: relative;
+  }
+  .sw.sel { outline: 3px solid #2f6fed; outline-offset: 1px; }
+  .sw.off { opacity: .25; }
+  .sw.transp, #curSw.transp {
+    background: repeating-conic-gradient(#d0d0d0 0% 25%, #fff 0% 50%) 0 0 / 10px 10px !important;
+  }
+  .sw.off::after {
+    content: "✕"; position: absolute; inset: 0; display: flex;
+    align-items: center; justify-content: center; color: #900; font-weight: 700;
+  }
+  #curColor { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  #curSw { width: 20px; height: 20px; border-radius: 50%; border: 1px solid #999; }
+  #boardWrap { flex: 1 1 auto; overflow: auto; background: #dfe3ea; }
+  #boardStack { position: relative; display: inline-block; padding: 12px; }
+  #board { background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.18); display: block; }
+  #overlay { position: absolute; left: 12px; top: 12px; pointer-events: none; }
+  #statusBar {
+    flex: 0 0 auto; display: flex; gap: 18px; padding: 5px 14px;
+    background: #fff; border-top: 1px solid #ddd; color: #556; font-size: 13px;
+  }
+  #statsTable { width: 100%; border-collapse: collapse; font-size: 13px; }
+  #statsTable td { padding: 3px 4px; border-bottom: 1px solid #eee; }
+  #statsTable tr { cursor: pointer; }
+  #statsTable tr:hover { background: #f0f4fb; }
+  .stSw { width: 16px; height: 16px; border-radius: 50%; border: 1px solid #aaa; display: inline-block; vertical-align: -3px; }
+  .cnt { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .hint { color: #889; font-size: 12px; margin-top: 4px; line-height: 1.5; }
+  #totalLine { margin-top: 8px; font-weight: 700; color: #2b3a55; }
+  .toolGrid { display: flex; gap: 6px; flex-wrap: wrap; }
+  kbd {
+    background: #eee; border: 1px solid #ccc; border-radius: 3px;
+    padding: 0 4px; font-size: 11px; font-family: inherit;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🧩 拼豆圖轉換器</h1>
+  <button id="btnExportPNG" title="匯出含格線、座標與用量表的圖案 PNG">匯出圖案 PNG</button>
+  <button id="btnExportCSV" title="匯出各色用量 CSV（可用 Excel 開啟）">匯出用量 CSV</button>
+  <button id="btnSave" title="儲存目前作品為 JSON 檔，之後可再載入繼續編輯">儲存專案</button>
+  <button id="btnLoad">載入專案</button>
+</header>
+<div id="app">
+  <aside id="left">
+    <section>
+      <h2>1. 圖片</h2>
+      <div id="dropZone">點擊選擇圖片<br>或拖曳 / Ctrl+V 貼上</div>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+      <img id="thumb" alt="">
+    </section>
+    <section>
+      <h2>✨ AI 重繪（選用，Gemini 級效果）</h2>
+      <div class="row">
+        <input type="password" id="gemKey" placeholder="貼上 Gemini API Key"
+               style="flex:1; padding:4px 6px; border:1px solid #ccc; border-radius:4px;">
+      </div>
+      <div class="row">
+        <label>模型</label>
+        <select id="gemModel" style="flex:1">
+          <option value="gemini-2.5-flash-image">Nano Banana（免費額度多）</option>
+          <option value="gemini-3-pro-image-preview">Nano Banana Pro（品質最高）</option>
+        </select>
+      </div>
+      <textarea id="gemPrompt" rows="7"
+        style="width:100%; font-size:12px; border:1px solid #ccc; border-radius:4px; padding:4px; margin-bottom:6px;">把這張圖重繪成適合轉成拼豆／像素圖的乾淨平塗插畫：
+1. 完整保留主體的造型、姿勢、比例、配色，以及所有可辨識的細節（臉部表情、五官、花紋、配件、文字等），不要自行省略或加料
+2. 輪廓清晰俐落，內部色塊平坦均勻；禁止漸層、柔和陰影、光影過渡、材質紋理與雜訊
+3. 顏色越少越好（約 4～12 色），相近色合併成同一色
+4. 若原圖有影子，改畫成單一平坦的深灰色塊；背景改為純白
+5. 主體置中、大小佔滿畫面約八成</textarea>
+      <button class="btn primary" id="btnAIRedraw" style="width:100%">✨ AI 重繪（API）</button>
+      <button class="btn" id="btnAIStudio" style="width:100%; margin-top:6px">🌐 免費方案：複製提示詞＋開啟 AI Studio 網頁</button>
+      <div class="hint">
+        <b>API 429 額度錯誤？</b>2025/12 起 Google 把「未綁帳單」的免費 Key 圖像額度降為 0。兩種解法：<br>
+        ① 按上面的「免費方案」鈕 → 在 AI Studio <b>網頁</b>上傳原圖、貼上提示詞（已自動複製）→ 生成後下載圖片 → 拖回本頁，完全免費。<br>
+        ② 到 Google Cloud 給帳號綁定帳單（綁定後每月仍有免費用量），API 立即可用。Key 只儲存在你自己的瀏覽器。
+      </div>
+    </section>
+    <section>
+      <h2>2. 第一階段：修圖</h2>
+      <div class="row">
+        <label>降噪</label><input type="range" id="denoiseAmt" min="0" max="3" value="1"><span class="val" id="denoiseAmtv">1</span>
+      </div>
+      <div class="row">
+        <label>銳化</label><input type="range" id="sharpen" min="0" max="100" value="0"><span class="val" id="sharpenv">0</span>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="autoLv" checked> 自動對比(淡色圖更鮮明)</label>
+      </div>
+      <div class="row">
+        <label>亮度</label><input type="range" id="adjB" min="-100" max="100" value="0"><span class="val" id="adjBv">0</span>
+      </div>
+      <div class="row">
+        <label>對比</label><input type="range" id="adjC" min="-100" max="100" value="0"><span class="val" id="adjCv">0</span>
+      </div>
+      <div class="row">
+        <label>飽和</label><input type="range" id="adjS" min="-100" max="100" value="0"><span class="val" id="adjSv">0</span>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="rmBg" checked> 去背</label>
+        <input type="range" id="bgTol" min="0" max="120" value="30" title="容差"><span class="val" id="bgTolv">30</span>
+      </div>
+      <div class="row" style="border-top:1px dashed #ccd4e0; padding-top:8px">
+        <button class="btn ptool active" data-ptool="view">🖱 檢視</button>
+        <button class="btn ptool" data-ptool="brush">🖌 筆刷</button>
+        <button class="btn ptool" data-ptool="erase">🧽 擦透明</button>
+        <button class="btn ptool" data-ptool="pick">💧 吸色</button>
+      </div>
+      <div class="row">
+        <label>顏色</label><input type="color" id="pColor" value="#1a1a1a">
+        <label>粗細</label><input type="range" id="pSize" min="1" max="48" value="6"><span class="val" id="pSizev">6</span>
+        <button class="btn" id="btnPUndo" title="復原手繪 (Ctrl+Z)">↩</button>
+      </div>
+      <div class="hint">選「筆刷」後直接在預覽圖上手繪微調（補眼睛、修輪廓、擦雜物）。手繪存在獨立圖層，調整上方修圖參數後仍會保留。</div>
+      <button class="btn primary" id="btnToBead" style="width:100%">✔ 修圖完成 → 產生拼豆圖</button>
+      <div class="hint">主畫面即時預覽修圖結果，把圖修乾淨、確認後再進入拼豆轉換。之後隨時可回來調，改動會跳回預覽。</div>
+    </section>
+    <section>
+      <h2>3. 第二階段：拼豆轉換</h2>
+      <div class="row">
+        <label>寬度(豆)</label>
+        <input type="number" id="inW" min="2" max="300" value="50">
+        <input type="range" id="inWr" min="8" max="200" value="50">
+      </div>
+      <div class="row">
+        <label>高度(豆)</label>
+        <input type="number" id="inH" min="2" max="300" value="50">
+        <label><input type="checkbox" id="lockRatio" checked> 依比例</label>
+      </div>
+      <div class="row">
+        <label>取樣</label>
+        <select id="sampleMode" style="flex:1">
+          <option value="sharp">銳利（線條清晰，推薦）</option>
+          <option value="smooth">平滑（寫實照片）</option>
+        </select>
+      </div>
+      <div class="row">
+        <label>細節保留</label>
+        <input type="range" id="detailKeep" min="0" max="100" value="50"><span class="val" id="detailKeepv">50</span>
+      </div>
+      <div class="hint" style="margin:-2px 0 6px">尺寸小、細節（眼睛/線條）消失時往右拉——深色細節會優先保留並相對加粗；往左則色塊更平滑。</div>
+      <div class="row">
+        <label><input type="checkbox" id="autoK" checked> 自動色塊數(推薦)</label>
+      </div>
+      <div class="row">
+        <label>色彩簡化</label>
+        <input type="range" id="simplify" min="0" max="32" value="12"><span class="val" id="simplifyv">12</span>
+      </div>
+      <div class="hint" style="margin:-2px 0 6px">自動模式：用最少的顏色表達整張圖。取消勾選可手動指定色塊數，0 = 關閉。簡化開啟時抖色無效。</div>
+      <div class="row">
+        <label><input type="checkbox" id="despeckle" checked> 去雜點(孤立豆併入周圍)</label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="dither"> 抖色(寫實照片用)</label>
+      </div>
+      <div class="row">
+        <label>最多顏色數</label>
+        <input type="number" id="maxColors" min="0" max="60" value="0" title="0 = 不限制">
+        <span class="hint">0=不限</span>
+      </div>
+      <button class="btn primary" id="btnGen" style="width:100%">⟳ 轉換 / 重新轉換</button>
+      <div class="hint">未手動編輯前，調整設定會即時重新轉換；編輯過後需按此鈕（會覆蓋手動編輯）。</div>
+    </section>
+    <section>
+      <h2>4. 調色盤</h2>
+      <div class="row">
+        <label>色票</label>
+        <select id="palSys" style="flex:1">
+          <option value="mard">淘寶 MARD（221色）</option>
+          <option value="perler">Perler（52色）</option>
+        </select>
+      </div>
+      <div class="row">
+        <button class="btn" id="btnPalMode">停用色模式：關</button>
+        <button class="btn" id="btnPalAll">全啟用</button>
+        <button class="btn" id="btnPalNone">全停用</button>
+      </div>
+      <div id="palGrid"></div>
+      <div id="curColor"><span>目前畫筆：</span><span id="curSw"></span><span id="curName">-</span></div>
+      <div class="hint">左鍵選色作畫；「停用色模式」開啟時點色可停用/啟用該色（停用色不會被轉換使用，改後請重新轉換）。</div>
+    </section>
+    <section>
+      <h2>5. 編輯工具</h2>
+      <div class="toolGrid">
+        <button class="btn tool active" data-tool="paint" title="快捷鍵 B">🖌 畫筆</button>
+        <button class="btn tool" data-tool="fill" title="快捷鍵 G">🪣 油漆桶</button>
+        <button class="btn tool" data-tool="eraser" title="快捷鍵 E">🧽 橡皮擦</button>
+        <button class="btn tool" data-tool="eyedrop" title="快捷鍵 I">💧 滴管</button>
+        <button class="btn tool" data-tool="line" title="快捷鍵 L">📏 直線</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="btnOutlineOut" title="沿主體輪廓往外加一圈描邊豆">⭕ 外描邊</button>
+        <button class="btn" id="btnOutlineIn" title="把主體最外圈換成描邊色，尺寸不變">🔘 內描邊</button>
+      </div>
+      <div class="hint">描邊使用目前畫筆顏色（可先在調色盤或用量表選色）。可復原。</div>
+      <div class="row">
+        <button class="btn" id="btnLighter" title="每種顏色整批換成更亮的鄰近色豆">☀ 整體變亮</button>
+        <button class="btn" id="btnDarker" title="每種顏色整批換成更暗的鄰近色豆">🌙 整體變暗</button>
+      </div>
+      <div class="hint">覺得整張偏暗/偏亮時用這個，直接在拼豆階段全域調整（保留你的編輯），可連按多次、可復原。</div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="btnUndo" title="Ctrl+Z">↩ 復原</button>
+        <button class="btn" id="btnRedo" title="Ctrl+Y">↪ 重做</button>
+      </div>
+      <div class="row">
+        <label>縮放</label><input type="range" id="zoom" min="4" max="48" value="14">
+        <button class="btn" id="btnFit">符合視窗</button>
+      </div>
+      <div class="hint"><kbd>Ctrl</kbd>+滾輪 = 對準游標縮放；按住滾輪中鍵拖曳 = 平移。</div>
+      <div class="row">
+        <label><input type="checkbox" id="showGrid" checked> 格線</label>
+        <label>豆形</label>
+        <select id="shape"><option value="circle">圓豆</option><option value="square">方格</option></select>
+      </div>
+      <div class="hint">快捷鍵：<kbd>B</kbd>畫筆 <kbd>G</kbd>油漆桶 <kbd>E</kbd>橡皮擦 <kbd>I</kbd>滴管 <kbd>L</kbd>直線 <kbd>Ctrl+Z</kbd>復原</div>
+    </section>
+  </aside>
+  <main>
+    <div id="boardWrap">
+      <div id="previewStack" style="display:none; padding:12px">
+        <canvas id="preview" style="box-shadow:0 2px 8px rgba(0,0,0,.18); background:#fff"></canvas>
+      </div>
+      <div id="boardStack">
+        <canvas id="board" width="400" height="300"></canvas>
+        <canvas id="overlay"></canvas>
+      </div>
+    </div>
+    <div id="statusBar">
+      <span id="stSize">尚未載入圖片</span>
+      <span id="stCoord"></span>
+      <span id="stColor"></span>
+    </div>
+  </main>
+  <aside id="right">
+    <section>
+      <h2>豆子用量統計</h2>
+      <table id="statsTable"><tbody id="statsBody"></tbody></table>
+      <div id="totalLine">總計：0 顆</div>
+      <div class="hint">點擊列可將該色設為畫筆顏色。</div>
+    </section>
+  </aside>
+</div>
+<input type="file" id="projInput" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+/* ============ 調色盤資料 ============ */
+// 淘寶主流拼豆（MARD 漫德）221 色，資料來源 pd.anqstar.com/colors
+const MARD_DATA = [
+  ['A1','#FAF4C8'],['A2','#FFFFD5'],['A3','#FEFF8B'],['A4','#FBED56'],['A5','#F4D738'],
+  ['A6','#FEAC4C'],['A7','#FE8B4C'],['A8','#FFDA45'],['A9','#FF995B'],['A10','#F77C31'],
+  ['A11','#FFDD99'],['A12','#FE9F72'],['A13','#FFC365'],['A14','#FD543D'],['A15','#FFF365'],
+  ['A16','#FFFF9F'],['A17','#FFE36E'],['A18','#FEBE7D'],['A19','#FD7C72'],['A20','#FFD568'],
+  ['A21','#FFE395'],['A22','#F4F57D'],['A23','#E6C9B7'],['A24','#F7F8A2'],['A25','#FFD67D'],
+  ['A26','#FFC830'],
+  ['B1','#E6EE31'],['B2','#63F347'],['B3','#9EF780'],['B4','#5DE035'],['B5','#35E352'],
+  ['B6','#65E2A6'],['B7','#3DAF80'],['B8','#1C9C4F'],['B9','#27523A'],['B10','#95D3C2'],
+  ['B11','#5D722A'],['B12','#166F41'],['B13','#CAEB7B'],['B14','#ADE946'],['B15','#2E5132'],
+  ['B16','#C5ED9C'],['B17','#9BB13A'],['B18','#E6EE49'],['B19','#24B88C'],['B20','#C2F0CC'],
+  ['B21','#156A6B'],['B22','#0B3C43'],['B23','#303A21'],['B24','#EEFCA5'],['B25','#4E846D'],
+  ['B26','#8D7A35'],['B27','#CCE1AF'],['B28','#9EE5B9'],['B29','#C5E254'],['B30','#E2FCB1'],
+  ['B31','#B0E792'],['B32','#9CAB5A'],
+  ['C1','#E8FFE7'],['C2','#A9F9FC'],['C3','#A0E2FB'],['C4','#41CCFF'],['C5','#01ACEB'],
+  ['C6','#50AAF0'],['C7','#3677D2'],['C8','#0F54C0'],['C9','#324BCA'],['C10','#3EBCE2'],
+  ['C11','#28DDDE'],['C12','#1C334D'],['C13','#CDE8FF'],['C14','#D5FDFF'],['C15','#22C4C6'],
+  ['C16','#1557A8'],['C17','#04D1F6'],['C18','#1D3344'],['C19','#1887A2'],['C20','#176DAF'],
+  ['C21','#BEDDFF'],['C22','#67B4BE'],['C23','#C8E2FF'],['C24','#7CC4FF'],['C25','#A9E5E5'],
+  ['C26','#3CAED8'],['C27','#D3DFFA'],['C28','#BBCFED'],['C29','#34488E'],
+  ['D1','#AEB4F2'],['D2','#858EDD'],['D3','#2F54AF'],['D4','#182A84'],['D5','#B843C5'],
+  ['D6','#AC7BDE'],['D7','#8854B3'],['D8','#E2D3FF'],['D9','#D5B9F8'],['D10','#361851'],
+  ['D11','#B9BAE1'],['D12','#DE9AD4'],['D13','#B90095'],['D14','#8B279B'],['D15','#2F1F90'],
+  ['D16','#E3E1EE'],['D17','#C4D4F6'],['D18','#A45EC7'],['D19','#D8C3D7'],['D20','#9C32B2'],
+  ['D21','#9A009B'],['D22','#333A95'],['D23','#EBDAFC'],['D24','#7786E5'],['D25','#494FC7'],
+  ['D26','#DFC2F8'],
+  ['E1','#FDD3CC'],['E2','#FEC0DF'],['E3','#FFB7E7'],['E4','#E8649E'],['E5','#F551A2'],
+  ['E6','#F13D74'],['E7','#C63478'],['E8','#FFDBE9'],['E9','#E970CC'],['E10','#D33793'],
+  ['E11','#FCDDD2'],['E12','#F78FC3'],['E13','#B5006D'],['E14','#FFD1BA'],['E15','#F8C7C9'],
+  ['E16','#FFF3EB'],['E17','#FFE2EA'],['E18','#FFC7DB'],['E19','#FEBAD5'],['E20','#D8C7D1'],
+  ['E21','#BD9DA1'],['E22','#B785A1'],['E23','#937A8D'],['E24','#E1BCE8'],
+  ['F1','#FD957B'],['F2','#FC3D46'],['F3','#F74941'],['F4','#FC283C'],['F5','#E7002F'],
+  ['F6','#943630'],['F7','#971937'],['F8','#BC0028'],['F9','#E2677A'],['F10','#8A4526'],
+  ['F11','#5A2121'],['F12','#FD4E6A'],['F13','#F35744'],['F14','#FFA9AD'],['F15','#D30022'],
+  ['F16','#FEC2A6'],['F17','#E69C79'],['F18','#D37C46'],['F19','#C1444A'],['F20','#CD9391'],
+  ['F21','#F7B4C6'],['F22','#FDC0D0'],['F23','#F67E66'],['F24','#E698AA'],['F25','#E54B4F'],
+  ['G1','#FFE2CE'],['G2','#FFC4AA'],['G3','#F4C3A5'],['G4','#E1B383'],['G5','#EDB045'],
+  ['G6','#E99C17'],['G7','#9D5B3E'],['G8','#753832'],['G9','#E6B483'],['G10','#D98C39'],
+  ['G11','#E0C593'],['G12','#FFC890'],['G13','#B7714A'],['G14','#8D614C'],['G15','#FCF9E0'],
+  ['G16','#F2D9BA'],['G17','#78524B'],['G18','#FFE4CC'],['G19','#E07935'],['G20','#A94023'],
+  ['G21','#B88558'],
+  ['H1','#FDFBFF'],['H2','#FEFFFF'],['H3','#B6B1BA'],['H4','#89858C'],['H5','#48464E'],
+  ['H6','#2F2B2F'],['H7','#000000'],['H8','#E7D6DB'],['H9','#EDEDED'],['H10','#EEE9EA'],
+  ['H11','#CECDD5'],['H12','#FFF5ED'],['H13','#F5ECD2'],['H14','#CFD7D3'],['H15','#98A6A8'],
+  ['H16','#1D1414'],['H17','#F1EDED'],['H18','#FFFDF0'],['H19','#F6EFE2'],['H20','#949FA3'],
+  ['H21','#FFFBE1'],['H22','#CACAD4'],['H23','#9A9D94'],
+  ['M1','#BCC6B8'],['M2','#8AA386'],['M3','#697D80'],['M4','#E3D2BC'],['M5','#D0CCAA'],
+  ['M6','#B0A782'],['M7','#B4A497'],['M8','#B38281'],['M9','#A58767'],['M10','#C5B2BC'],
+  ['M11','#9F7594'],['M12','#644749'],['M13','#D19066'],['M14','#C77362'],['M15','#757D78'],
+];
+// 近似 Perler 標準色票
+const PERLER_DATA = [
+  ['P01','白 White','#F7F7F2'],
+  ['P02','奶油 Cream','#EFE3B8'],
+  ['P03','黃 Yellow','#F5DE3D'],
+  ['P04','橙 Orange','#FA7C21'],
+  ['P05','紅 Red','#C6212F'],
+  ['P06','粉紅 Bubblegum','#E357A0'],
+  ['P07','紫 Purple','#665296'],
+  ['P08','深藍 Dark Blue','#26377E'],
+  ['P09','藍 Light Blue','#2E71B8'],
+  ['P10','深綠 Dark Green','#117A45'],
+  ['P11','綠 Light Green','#4CB76A'],
+  ['P12','棕 Brown','#573E31'],
+  ['P17','灰 Grey','#949698'],
+  ['P18','黑 Black','#33322E'],
+  ['P20','鏽紅 Rust','#8F423A'],
+  ['P21','淺棕 Light Brown','#9F7D51'],
+  ['P33','膚 Peach','#F1BFA7'],
+  ['P35','駝 Tan','#C79B70'],
+  ['P38','洋紅 Magenta','#F04A94'],
+  ['P43','螢光黃 Neon Yellow','#DFE64E'],
+  ['P44','螢光橙 Neon Orange','#FF9A2E'],
+  ['P45','螢光綠 Neon Green','#3ACB49'],
+  ['P46','螢光粉 Neon Pink','#FF3B96'],
+  ['P48','粉彩藍 Pastel Blue','#8FBCE0'],
+  ['P49','粉彩綠 Pastel Green','#A6DCB8'],
+  ['P50','粉彩紫 Pastel Lavender','#ABA3D0'],
+  ['P51','粉彩黃 Pastel Yellow','#F6F0A2'],
+  ['P52','淺粉 Light Pink','#F5C3D9'],
+  ['P56','橘黃 Cheddar','#F9BB3C'],
+  ['P57','薄荷 Toothpaste','#A9DCD2'],
+  ['P58','珊瑚紅 Hot Coral','#F4535E'],
+  ['P59','梅紫 Plum','#A55EA4'],
+  ['P60','奇異果 Kiwi Lime','#82CC28'],
+  ['P61','土耳其藍 Turquoise','#1FB2C4'],
+  ['P62','腮紅 Blush','#F09C9F'],
+  ['P63','長春花藍 Periwinkle','#6E82C4'],
+  ['P64','青蘋果 Sour Apple','#A0C838'],
+  ['P65','覆盆子 Raspberry','#AD3E6E'],
+  ['P66','奶油糖 Butterscotch','#DC9A3F'],
+  ['P67','鸚鵡綠 Parrot Green','#0E9577'],
+  ['P68','深灰 Dark Grey','#4F5356'],
+  ['P70','金褐 Gold','#B87D2E'],
+  ['P71','淺灰 Light Grey','#C6C8CA'],
+  ['P72','常青 Evergreen','#2E4D3C'],
+  ['P79','鮭魚粉 Salmon','#F98D77'],
+  ['P80','蕨綠 Fern','#6B9B3A'],
+  ['P82','蔓越莓 Cranapple','#7C2B3A'],
+  ['P83','桑葚 Mulberry','#6A4C77'],
+  ['P85','沙 Sand','#DCC9A5'],
+  ['P88','烤棉花糖 Marshmallow','#F0E2CB'],
+  ['P90','鳶尾藍 Iris','#4B6EB5'],
+  ['P91','萊姆綠 Prickly Pear','#C6D93B'],
+];
+const PALETTE_SYSTEMS = {
+  mard:   { label: '淘寶 MARD（221色）', data: MARD_DATA },
+  perler: { label: 'Perler（52色）',     data: PERLER_DATA },
+};
+
+// 以 Lab 彩度/色相自動產生中文色系名稱（MARD 官方無中文名，僅供辨識）
+// 用 Lab 而非 HSL：HSL 的飽和度在接近白色時會爆表，把 #FEFFFF 誤判成「淺青」
+function autoName(r, g, b) {
+  const lab = rgb2lab(r, g, b);
+  const L = lab[0];
+  const C = Math.sqrt(lab[1] * lab[1] + lab[2] * lab[2]);
+  if (C < 7) {
+    if (L > 92) return '白';
+    if (L > 70) return '淺灰';
+    if (L > 45) return '灰';
+    if (L > 18) return '深灰';
+    return '黑';
+  }
+  let hdeg = Math.atan2(lab[2], lab[1]) * 180 / Math.PI;
+  if (hdeg < 0) hdeg += 360;
+  const hue =
+    hdeg < 35 ? '紅' : hdeg < 70 ? '橙' : hdeg < 105 ? '黃' :
+    hdeg < 135 ? '黃綠' : hdeg < 190 ? '綠' : hdeg < 225 ? '青' :
+    hdeg < 290 ? '藍' : hdeg < 320 ? '紫' : hdeg < 350 ? '桃紅' : '紅';
+  const tone = L > 80 ? '淺' : L < 35 ? '深' : '';
+  return tone + hue;
+}
+
+const palCache = {};
+function getPalette(sys) {
+  if (palCache[sys]) return palCache[sys];
+  const arr = PALETTE_SYSTEMS[sys].data.map(e => {
+    const code = e[0], hex = e[e.length - 1];
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    const name = e.length === 3 ? e[1] : autoName(r, g, b);
+    const lab = rgb2lab(r, g, b);
+    const chroma = Math.sqrt(lab[1] * lab[1] + lab[2] * lab[2]);
+    return { code, name, hex, r, g, b, lab, chroma, enabled: true };
+  });
+  palCache[sys] = arr;
+  return arr;
+}
+
+let currentSys = 'mard';
+let palette = getPalette(currentSys);
+
+function darkestIndex(arr) {
+  let bi = 0, bl = Infinity;
+  arr.forEach((p, i) => {
+    const l = 0.299 * p.r + 0.587 * p.g + 0.114 * p.b;
+    if (l < bl) { bl = l; bi = i; }
+  });
+  return bi;
+}
+
+/* ============ 狀態 ============ */
+const $ = id => document.getElementById(id);
+const state = {
+  img: null,
+  stage: 'edit',           // 'edit' 修圖預覽 | 'bead' 拼豆圖
+  processedCanvas: null,   // 第一階段修圖結果
+  processedDirty: true,
+  processedSrc: null,
+  pTool: 'view',           // 修圖階段手繪工具
+  stage1Undo: [],
+  gridW: 0, gridH: 0,
+  grid: null,            // Int16Array，-1 = 空格
+  cell: 14,
+  tool: 'paint',
+  selected: 0,           // 初始化時會設為最深色
+  showGrid: true,
+  shape: 'circle',
+  paletteMode: false,    // true = 點色票切換啟用/停用
+  edited: false,         // 產生後是否手動編輯過
+  undoStack: [], redoStack: [],
+};
+const MARGIN = 28;
+let boardCtx = null;
+
+const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+const c255 = v => v < 0 ? 0 : v > 255 ? 255 : v;
+
+/* ============ 圖片載入 ============ */
+function loadImageFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      state.img = img;
+      const th = $('thumb');
+      th.src = e.target.result;
+      th.style.display = 'block';
+      state.edited = false;
+      state.processedDirty = true;
+      clearLayers();   // 新圖片 → 清除手繪圖層
+      runStage1();     // 進入第一階段：修圖預覽
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+$('dropZone').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', e => loadImageFile(e.target.files[0]));
+$('dropZone').addEventListener('dragover', e => { e.preventDefault(); $('dropZone').classList.add('drag'); });
+$('dropZone').addEventListener('dragleave', () => $('dropZone').classList.remove('drag'));
+$('dropZone').addEventListener('drop', e => {
+  e.preventDefault();
+  $('dropZone').classList.remove('drag');
+  loadImageFile(e.dataTransfer.files[0]);
+});
+window.addEventListener('paste', e => {
+  for (const item of e.clipboardData.items) {
+    if (item.type.startsWith('image/')) { loadImageFile(item.getAsFile()); break; }
+  }
+});
+
+/* ============ 影像處理：縮小 / 調整 / 去背 ============ */
+function downscale(img, w, h) {
+  let cur = img, cw = img.width, ch = img.height;
+  while (cw >= w * 2 && ch >= h * 2) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(w, Math.floor(cw / 2));
+    c.height = Math.max(h, Math.floor(ch / 2));
+    const cx = c.getContext('2d');
+    cx.imageSmoothingEnabled = true;
+    cx.imageSmoothingQuality = 'high';
+    cx.drawImage(cur, 0, 0, c.width, c.height);
+    cur = c; cw = c.width; ch = c.height;
+  }
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const cx = c.getContext('2d');
+  cx.imageSmoothingEnabled = true;
+  cx.imageSmoothingQuality = 'high';
+  cx.drawImage(cur, 0, 0, w, h);
+  return cx.getImageData(0, 0, w, h);
+}
+
+// 銳利取樣：每格取 4×4 個樣本做 2-means 分群，取「多數群」的平均色。
+// 平均取樣會把黑線+底色混成濁灰；主色取樣讓線條和邊緣保持乾脆。
+function downscaleDominant(img, w, h, detail) {
+  const S = 4;
+  const d0 = downscale(img, w * S, h * S);
+  const a = d0.data, sw = w * S;
+  const out = new ImageData(w, h);
+  const b = out.data;
+  const sr = new Float32Array(S * S), sg = new Float32Array(S * S), sb = new Float32Array(S * S);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let n = 0, total = 0;
+      let minL = Infinity, maxL = -Infinity, minI = 0, maxI = 0;
+      for (let sy = 0; sy < S; sy++) {
+        for (let sx = 0; sx < S; sx++) {
+          const si = ((y * S + sy) * sw + (x * S + sx)) * 4;
+          total++;
+          if (a[si + 3] < 128) continue;
+          sr[n] = a[si]; sg[n] = a[si + 1]; sb[n] = a[si + 2];
+          const l = 0.299 * a[si] + 0.587 * a[si + 1] + 0.114 * a[si + 2];
+          if (l < minL) { minL = l; minI = n; }
+          if (l > maxL) { maxL = l; maxI = n; }
+          n++;
+        }
+      }
+      const oi = (y * w + x) * 4;
+      if (n * 2 < total) { b[oi + 3] = 0; continue; }
+      // 2-means：以最亮/最暗樣本為起點分兩群
+      let c1 = [sr[minI], sg[minI], sb[minI]], c2 = [sr[maxI], sg[maxI], sb[maxI]];
+      const grp = new Uint8Array(n);
+      for (let it = 0; it < 3; it++) {
+        const acc = [[0, 0, 0, 0], [0, 0, 0, 0]];
+        for (let k = 0; k < n; k++) {
+          const d1 = (sr[k] - c1[0]) ** 2 + (sg[k] - c1[1]) ** 2 + (sb[k] - c1[2]) ** 2;
+          const d2 = (sr[k] - c2[0]) ** 2 + (sg[k] - c2[1]) ** 2 + (sb[k] - c2[2]) ** 2;
+          const gsel = d2 < d1 ? 1 : 0;
+          grp[k] = gsel;
+          const t = acc[gsel];
+          t[0] += sr[k]; t[1] += sg[k]; t[2] += sb[k]; t[3]++;
+        }
+        if (acc[0][3]) c1 = [acc[0][0] / acc[0][3], acc[0][1] / acc[0][3], acc[0][2] / acc[0][3]];
+        if (acc[1][3]) c2 = [acc[1][0] / acc[1][3], acc[1][1] / acc[1][3], acc[1][2] / acc[1][3]];
+      }
+      const gap = (c1[0] - c2[0]) ** 2 + (c1[1] - c2[1]) ** 2 + (c1[2] - c2[2]) ** 2;
+      let cr, cg, cb;
+      if (gap < 48 * 48) {
+        // 兩群顏色接近（平滑區域）→ 用整體平均
+        let tr = 0, tg = 0, tb = 0;
+        for (let k = 0; k < n; k++) { tr += sr[k]; tg += sg[k]; tb += sb[k]; }
+        cr = tr / n; cg = tg / n; cb = tb / n;
+      } else {
+        // 對比明顯（線條/邊緣）→ 深色細節優先：
+        // 小尺寸時眼睛/線條只佔格子的少數，純多數決會讓細節消失。
+        // 深色群只要佔比達門檻（由「細節保留」滑桿控制）就贏得該格。
+        let n1 = 0;
+        for (let k = 0; k < n; k++) if (!grp[k]) n1++;
+        const n2 = n - n1;
+        const l1 = 0.299 * c1[0] + 0.587 * c1[1] + 0.114 * c1[2];
+        const l2 = 0.299 * c2[0] + 0.587 * c2[1] + 0.114 * c2[2];
+        const darkIsC1 = l1 < l2;
+        const darkShare = (darkIsC1 ? n1 : n2) / n;
+        const minShare = 0.52 - 0.37 * ((detail === undefined ? 50 : detail) / 100);
+        let win;
+        if (Math.abs(l1 - l2) > 55 && darkShare >= minShare) win = darkIsC1 ? c1 : c2;
+        else win = n1 * 2 >= n ? c1 : c2;
+        cr = win[0]; cg = win[1]; cb = win[2];
+      }
+      b[oi] = cr; b[oi + 1] = cg; b[oi + 2] = cb; b[oi + 3] = 255;
+    }
+  }
+  return out;
+}
+
+// 降噪：Lab 空間雙邊濾波（半徑 2）。顏色相近的鄰居才互相平均 →
+// 抹平模糊圖/JPEG 的斑駁噪點，但保留真正的邊緣與線條
+function denoiseImage(d, w, h) {
+  const a = d.data;
+  const labs = new Array(w * h);
+  for (let i = 0; i < w * h; i++)
+    if (a[i * 4 + 3] >= 128) labs[i] = rgb2lab(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]);
+  const spatial = [];
+  for (let dy = -2; dy <= 2; dy++)
+    for (let dx = -2; dx <= 2; dx++)
+      spatial.push([dx, dy, Math.exp(-(dx * dx + dy * dy) / (2 * 1.5 * 1.5))]);
+  const inv2sr = 1 / (2 * 9 * 9);   // 色差 sigma ΔE≈9
+  const out = new Float32Array(w * h * 3);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!labs[i]) continue;
+      let sw = 0, sL = 0, sa = 0, sb = 0;
+      for (const [dx, dy, ws] of spatial) {
+        const nx = x + dx, ny = y + dy;
+        if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+        const j = ny * w + nx;
+        if (!labs[j]) continue;
+        const wgt = ws * Math.exp(-labD2(labs[i], labs[j]) * inv2sr);
+        sw += wgt; sL += labs[j][0] * wgt; sa += labs[j][1] * wgt; sb += labs[j][2] * wgt;
+      }
+      out[i * 3] = sL / sw; out[i * 3 + 1] = sa / sw; out[i * 3 + 2] = sb / sw;
+    }
+  }
+  for (let i = 0; i < w * h; i++) {
+    if (!labs[i]) continue;
+    const rgb = lab2rgb(out[i * 3], out[i * 3 + 1], out[i * 3 + 2]);
+    a[i * 4] = rgb[0]; a[i * 4 + 1] = rgb[1]; a[i * 4 + 2] = rgb[2];
+  }
+}
+
+// 銳化（unsharp mask）：v + (v - 高斯模糊) × 強度
+function sharpenImage(d, w, h, amt) {
+  const a = d.data;
+  const orig = new Float32Array(w * h);
+  const hb = new Float32Array(w * h);
+  const vb = new Float32Array(w * h);
+  for (let c = 0; c < 3; c++) {
+    for (let i = 0; i < w * h; i++) orig[i] = a[i * 4 + c];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        hb[i] = ((x > 0 ? orig[i - 1] : orig[i]) + 2 * orig[i] + (x < w - 1 ? orig[i + 1] : orig[i])) / 4;
+      }
+    }
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        vb[i] = ((y > 0 ? hb[i - w] : hb[i]) + 2 * hb[i] + (y < h - 1 ? hb[i + w] : hb[i])) / 4;
+      }
+    }
+    for (let i = 0; i < w * h; i++) a[i * 4 + c] = c255(orig[i] + (orig[i] - vb[i]) * amt * 2.5);
+  }
+}
+
+// 自動對比：把亮度 2%～98% 百分位拉伸到全域，淡色低對比圖立刻鮮明
+function autoLevels(d) {
+  const a = d.data;
+  const hist = new Uint32Array(256);
+  let n = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    if (a[i + 3] < 128) continue;
+    hist[(0.299 * a[i] + 0.587 * a[i + 1] + 0.114 * a[i + 2]) | 0]++;
+    n++;
+  }
+  if (!n) return;
+  const pct = q => {
+    const target = n * q;
+    let acc = 0;
+    for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= target) return v; }
+    return 255;
+  };
+  const lo = pct(0.02), hi = pct(0.98);
+  if (hi - lo < 12 || (lo < 8 && hi > 247)) return;   // 全平 or 對比已足夠
+  // 70% 柔性拉伸到 [22,248]：增強對比但不把深灰陰影推成死黑
+  const scale = (248 - 22) / (hi - lo);
+  const mix = 0.7;
+  const map = v => v + (((v - lo) * scale + 22) - v) * mix;
+  for (let i = 0; i < a.length; i += 4) {
+    if (a[i + 3] < 128) continue;
+    a[i] = c255(map(a[i]));
+    a[i + 1] = c255(map(a[i + 1]));
+    a[i + 2] = c255(map(a[i + 2]));
+  }
+}
+
+function applyAdjust(d) {
+  const b = +$('adjB').value, c = +$('adjC').value, s = +$('adjS').value;
+  if (!b && !c && !s) return;
+  const bf = 1 + b / 100, cf = 1 + c / 100, sf = 1 + s / 100;
+  const a = d.data;
+  for (let i = 0; i < a.length; i += 4) {
+    let r = a[i] * bf, g = a[i + 1] * bf, bl = a[i + 2] * bf;
+    r = (r - 128) * cf + 128;
+    g = (g - 128) * cf + 128;
+    bl = (bl - 128) * cf + 128;
+    const l = 0.299 * r + 0.587 * g + 0.114 * bl;
+    r = l + (r - l) * sf;
+    g = l + (g - l) * sf;
+    bl = l + (bl - l) * sf;
+    a[i] = c255(r); a[i + 1] = c255(g); a[i + 2] = c255(bl);
+  }
+}
+
+function removeBg(d, w, h, tol) {
+  const a = d.data;
+  const idx = [0, (w - 1) * 4, (h - 1) * w * 4, ((h - 1) * w + w - 1) * 4];
+  const corners = idx.map(i => [a[i], a[i + 1], a[i + 2]]);
+  // 背景比對用 Lab ΔE：像「奶油色主體 vs 白背景」這種 RGB 很近但人眼有別的組合，
+  // 才不會整隻被誤刪（滑桿值 ÷4 = ΔE 門檻，預設 30 → ΔE 7.5）
+  const cornLabs = corners.map(c => rgb2lab(c[0], c[1], c[2]));
+  const labCache = new Map();
+  const labOf = i => {
+    const key = (a[i * 4] << 16) | (a[i * 4 + 1] << 8) | a[i * 4 + 2];
+    let la = labCache.get(key);
+    if (!la) { la = rgb2lab(a[i * 4], a[i * 4 + 1], a[i * 4 + 2]); labCache.set(key, la); }
+    return la;
+  };
+  const bgDist2 = i => {
+    let bd = Infinity;
+    const la = labOf(i);
+    for (const cl of cornLabs) { const dd = labD2(la, cl); if (dd < bd) bd = dd; }
+    return bd;
+  };
+  const tE = tol / 4;
+  const t2 = tE * tE;
+  // 洪水填充式去背：只移除從圖片邊框「連通」的背景區域，
+  // 內部與背景同色的區塊（如深背景上的黑色五官）不會被誤刪
+  const match = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) if (bgDist2(i) <= t2) match[i] = 1;
+  const visited = new Uint8Array(w * h);
+  const stack = [];
+  for (let x = 0; x < w; x++) { stack.push(x); stack.push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { stack.push(y * w); stack.push(y * w + w - 1); }
+  while (stack.length) {
+    const i = stack.pop();
+    if (visited[i] || !match[i]) continue;
+    visited[i] = 1;
+    a[i * 4 + 3] = 0;
+    const x = i % w, y = (i / w) | 0;
+    if (x > 0) stack.push(i - 1);
+    if (x < w - 1) stack.push(i + 1);
+    if (y > 0) stack.push(i - w);
+    if (y < h - 1) stack.push(i + w);
+  }
+  // 邊緣殘留清除：主體外圍的反鋸齒混合像素會形成一圈「非背景也非主體」的灰邊，
+  // 量化後變成怪色殘留。兩個條件擇一就去除：
+  //  (1) 顏色仍接近背景（容差放寬 1.8 倍）
+  //  (2) 顏色明顯偏向背景 —— 與背景的距離不到內側鄰居的三成（平方距離）
+  const t2e = (tE * 1.8) * (tE * 1.8);
+  for (let pass = 0; pass < 3; pass++) {
+    const kill = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        if (a[i * 4 + 3] < 128) continue;
+        let nearT = false, maxNd = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            if (!dx && !dy) continue;
+            const nx = x + dx, ny = y + dy;
+            if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+            const ni = ny * w + nx;
+            if (a[ni * 4 + 3] < 128) { nearT = true; continue; }
+            const nd = bgDist2(ni);
+            if (nd > maxNd) maxNd = nd;
+          }
+        }
+        if (!nearT) continue;
+        const pd = bgDist2(i);
+        if (pd <= t2e || pd < maxNd * 0.3) kill.push(i);
+      }
+    }
+    if (!kill.length) break;
+    for (const i of kill) a[i * 4 + 3] = 0;
+  }
+  // 去混色：剩餘邊緣像素若仍含背景成分（P = α·主體 + (1-α)·背景），
+  // 以與背景的距離比估出 α，反解回主體色，讓灰邊還原成主體本色
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (a[i * 4 + 3] < 128) continue;
+      let nearT = false, maxNd = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+          const ni = ny * w + nx;
+          if (a[ni * 4 + 3] < 128) { nearT = true; continue; }
+          const nd = bgDist2(ni);
+          if (nd > maxNd) maxNd = nd;
+        }
+      }
+      if (!nearT || !maxNd) continue;
+      const pd = bgDist2(i);
+      let al = Math.sqrt(pd / maxNd);
+      if (al >= 0.95) continue;       // 幾乎沒混到背景
+      if (al < 0.5) al = 0.5;         // 最多放大 2 倍，避免過衝成黑色碎屑
+      let bc = corners[0], bd = Infinity;
+      for (const c of corners) {
+        const dr = a[i * 4] - c[0], dg = a[i * 4 + 1] - c[1], db = a[i * 4 + 2] - c[2];
+        const dd = dr * dr + dg * dg + db * db;
+        if (dd < bd) { bd = dd; bc = c; }
+      }
+      a[i * 4]     = c255((a[i * 4]     - (1 - al) * bc[0]) / al);
+      a[i * 4 + 1] = c255((a[i * 4 + 1] - (1 - al) * bc[1]) / al);
+      a[i * 4 + 2] = c255((a[i * 4 + 2] - (1 - al) * bc[2]) / al);
+    }
+  }
+}
+
+/* ============ 色彩簡化 ============
+   Lab 感知空間 k-means：多種子重啟取總誤差最小、收斂後合併 ΔE<6 的群心。
+   「自動色塊數」從 3 逐步加大 k，一旦平均色差夠小就停 ——
+   用最少的顏色表達整張圖，漸層/陰影被壓成少數幾個乾淨色塊。 */
+function labD2(p, q) {
+  const a0 = p[0] - q[0], a1 = p[1] - q[1], a2 = p[2] - q[2];
+  return a0 * a0 + a1 * a1 + a2 * a2;
+}
+function runKmeans(labs, cnts, N, k, seeds, iters) {
+  let bestCenters = null, bestAssign = null, bestInertia = Infinity;
+  for (const seed0 of seeds) {
+    let seed = (seed0 * 2654435761) >>> 1;
+    const rnd = () => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed / 0x7fffffff;
+    };
+    // k-means++ 初始化
+    const centers = [labs[(rnd() * N) | 0].slice()];
+    while (centers.length < k) {
+      let sum = 0;
+      const wts = new Float64Array(N);
+      for (let i = 0; i < N; i++) {
+        let bd = Infinity;
+        for (const ce of centers) { const dd = labD2(labs[i], ce); if (dd < bd) bd = dd; }
+        wts[i] = bd * cnts[i];
+        sum += wts[i];
+      }
+      let t = rnd() * sum, idx = 0;
+      for (; idx < N - 1 && t > wts[idx]; idx++) t -= wts[idx];
+      centers.push(labs[idx].slice());
+    }
+    const assign = new Int32Array(N).fill(-1);
+    for (let it = 0; it < iters; it++) {
+      let changed = false;
+      for (let i = 0; i < N; i++) {
+        let best = 0, bd = Infinity;
+        for (let j = 0; j < centers.length; j++) {
+          const dd = labD2(labs[i], centers[j]);
+          if (dd < bd) { bd = dd; best = j; }
+        }
+        if (assign[i] !== best) { assign[i] = best; changed = true; }
+      }
+      if (!changed) break;
+      const acc = centers.map(() => [0, 0, 0, 0]);
+      for (let i = 0; i < N; i++) {
+        const t = acc[assign[i]], la = labs[i], c = cnts[i];
+        t[0] += la[0] * c; t[1] += la[1] * c; t[2] += la[2] * c; t[3] += c;
+      }
+      for (let j = 0; j < centers.length; j++)
+        if (acc[j][3]) centers[j] = [acc[j][0] / acc[j][3], acc[j][1] / acc[j][3], acc[j][2] / acc[j][3]];
+    }
+    let inertia = 0;
+    for (let i = 0; i < N; i++) inertia += labD2(labs[i], centers[assign[i]]) * cnts[i];
+    if (inertia < bestInertia) { bestInertia = inertia; bestCenters = centers; bestAssign = assign; }
+  }
+  return { centers: bestCenters, assign: bestAssign, inertia: bestInertia };
+}
+
+function kmeansSimplify(d, w, h, kOpt) {
+  const a = d.data;
+  const pts = [];
+  for (let i = 0; i < w * h; i++) if (a[i * 4 + 3] >= 128) pts.push(i);
+  if (!pts.length) return;
+  const seen = new Map();   // 相異顏色 -> 出現次數（在相異色上跑分群，速度快很多）
+  for (const i of pts) {
+    const key = (a[i * 4] << 16) | (a[i * 4 + 1] << 8) | a[i * 4 + 2];
+    seen.set(key, (seen.get(key) || 0) + 1);
+  }
+  const keys = [...seen.keys()];
+  const N = keys.length;
+  const cnts = keys.map(kk => seen.get(kk));
+  const labs = keys.map(kk => rgb2lab((kk >> 16) & 255, (kk >> 8) & 255, kk & 255));
+  let total = 0;
+  for (const c of cnts) total += c;
+
+  let chosen = null;
+  if (kOpt === 'auto') {
+    for (const k of [3, 4, 5, 6, 8, 10, 12, 16]) {
+      if (N <= k) return;   // 相異色比 k 還少，不需簡化
+      const r = runKmeans(labs, cnts, N, k, [1, 7], 20);
+      chosen = r;
+      const mean = r.inertia / total;             // 平均 ΔE²
+      let bad = 0;                                // ΔE>18 的「明顯錯誤」像素
+      for (let i = 0; i < N; i++)
+        if (labD2(labs[i], r.centers[r.assign[i]]) > 324) bad += cnts[i];
+      if (mean < 45 && bad / total < 0.03) break; // 夠忠實就停 → 顏色數最少
+    }
+  } else {
+    if (N <= kOpt) return;
+    chosen = runKmeans(labs, cnts, N, kOpt, [1, 7, 13], 24);
+  }
+
+  const centers = chosen.centers, assign = chosen.assign;
+
+  // 搶救小面積特徵色（腮紅、耳尖…）：這些像素對「平均誤差」貢獻極小，
+  // 會被主群合併抹掉。把「色相/彩度偏離群心太多」的像素單獨聚類，補進群心。
+  if (kOpt === 'auto') {
+    const outIdx = [];
+    let outCnt = 0;
+    for (let i = 0; i < N; i++) {
+      const ce = centers[assign[i]];
+      const da = labs[i][1] - ce[1], db = labs[i][2] - ce[2];
+      if (da * da + db * db > 150) { outIdx.push(i); outCnt += cnts[i]; }
+    }
+    if (outCnt > total * 0.001 && outIdx.length > 3) {
+      const subLabs = outIdx.map(i => labs[i]);
+      const subCnts = outIdx.map(i => cnts[i]);
+      const kk = Math.min(3, subLabs.length - 1);
+      const sub = runKmeans(subLabs, subCnts, subLabs.length, kk, [1], 12);
+      const base = centers.length;
+      for (const ce of sub.centers) centers.push(ce);
+      for (let i = 0; i < N; i++) {
+        let best = assign[i], bd = labD2(labs[i], centers[assign[i]]);
+        for (let j = base; j < centers.length; j++) {
+          const dd = labD2(labs[i], centers[j]);
+          if (dd < bd) { bd = dd; best = j; }
+        }
+        assign[i] = best;
+      }
+    }
+  }
+
+  // 合併 ΔE<6 的群心（人眼幾乎分不出來，拆開只會變成雜色帶）
+  const remap = centers.map((_, j) => j);
+  const weight = centers.map(() => 0);
+  for (let i = 0; i < N; i++) weight[assign[i]] += cnts[i];
+  for (let i2 = 0; i2 < centers.length; i2++) {
+    if (remap[i2] !== i2) continue;
+    for (let j2 = i2 + 1; j2 < centers.length; j2++) {
+      if (remap[j2] !== j2) continue;
+      if (labD2(centers[i2], centers[j2]) < 36) {
+        const wi = weight[i2], wj = weight[j2], tw = wi + wj || 1;
+        centers[i2] = [
+          (centers[i2][0] * wi + centers[j2][0] * wj) / tw,
+          (centers[i2][1] * wi + centers[j2][1] * wj) / tw,
+          (centers[i2][2] * wi + centers[j2][2] * wj) / tw,
+        ];
+        weight[i2] = tw;
+        remap[j2] = i2;
+      }
+    }
+  }
+  const lut = new Map();
+  for (let i = 0; i < N; i++) {
+    if (lut.has(keys[i])) continue;
+    let j = assign[i];
+    while (remap[j] !== j) j = remap[j];
+    const ce = centers[j];
+    lut.set(keys[i], lab2rgb(ce[0], ce[1], ce[2]));
+  }
+  for (const i of pts) {
+    const key = (a[i * 4] << 16) | (a[i * 4 + 1] << 8) | a[i * 4 + 2];
+    const c = lut.get(key);
+    a[i * 4] = c[0]; a[i * 4 + 1] = c[1]; a[i * 4 + 2] = c[2];
+  }
+}
+
+/* ============ 去雜點 ============
+   1) 孤立豆（周圍完全沒有同色）併入多數色 —— 短短 2 顆的眉毛/眼睛線段有同伴，不會被誤刪
+   2) 色塊邊緣毛刺（同色鄰居只有 2 顆且不成直線 = 突出的鋸齒角）磨平，
+      直線/斜線上的豆（同色鄰居成對稱直線）完全保護 */
+const NEIGH8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
+function despeckleGrid(grid, w, h) {
+  for (let pass = 0; pass < 3; pass++) {
+    const src = grid.slice();
+    let changed = false;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x, cur = src[i];
+        const counts = new Map();
+        let n = 0, same = 0, sameDx = 0, sameDy = 0;
+        for (const [dx, dy] of NEIGH8) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+          n++;
+          const v = src[ny * w + nx];
+          if (v === cur) { same++; sameDx += dx; sameDy += dy; }
+          counts.set(v, (counts.get(v) || 0) + 1);
+        }
+        let limit;
+        if (same === 0) limit = Math.ceil(n * 0.6);
+        else if (pass === 2 && same === 2 && (sameDx !== 0 || sameDy !== 0)) limit = 5;
+        else continue;
+        let mv = cur, mc = 0;
+        for (const [v, c] of counts) if (v !== cur && c > mc) { mc = c; mv = v; }
+        if (mv !== cur && mc >= limit) { grid[i] = mv; changed = true; }
+      }
+    }
+    if (!changed) break;
+  }
+}
+
+/* ============ 顏色量化 ============ */
+// CIELAB + CIE94 色差：近灰色若配到帶紫/帶綠的豆會被重罰，人眼感受更準
+function rgb2lab(r, g, b) {
+  let rl = r / 255, gl = g / 255, bl = b / 255;
+  rl = rl > 0.04045 ? Math.pow((rl + 0.055) / 1.055, 2.4) : rl / 12.92;
+  gl = gl > 0.04045 ? Math.pow((gl + 0.055) / 1.055, 2.4) : gl / 12.92;
+  bl = bl > 0.04045 ? Math.pow((bl + 0.055) / 1.055, 2.4) : bl / 12.92;
+  const x = (rl * 0.4124 + gl * 0.3576 + bl * 0.1805) / 0.95047;
+  const y = rl * 0.2126 + gl * 0.7152 + bl * 0.0722;
+  const z = (rl * 0.0193 + gl * 0.1192 + bl * 0.9505) / 1.08883;
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  const fx = f(x), fy = f(y), fz = f(z);
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+function labDist94(la, p, wc) {
+  const L1 = la[0], a1 = la[1], b1 = la[2];
+  const L2 = p.lab[0], a2 = p.lab[1], b2 = p.lab[2];
+  const dL = L1 - L2;
+  const C1 = Math.sqrt(a1 * a1 + b1 * b1), C2 = Math.sqrt(a2 * a2 + b2 * b2);
+  const dC = C1 - C2;
+  const da = a1 - a2, db = b1 - b2;
+  let dH2 = da * da + db * db - dC * dC;
+  if (dH2 < 0) dH2 = 0;
+  const sc = 1 + 0.045 * C1, sh = 1 + 0.015 * C1;
+  return dL * dL + (wc || 1) * ((dC / sc) * (dC / sc) + dH2 / (sh * sh));
+}
+function colorDist(r, g, b, p) {
+  return labDist94(rgb2lab(r, g, b), p);
+}
+function lab2rgb(L, a, b) {
+  const fy = (L + 16) / 116, fx = fy + a / 500, fz = fy - b / 200;
+  const fi = t => { const t3 = t * t * t; return t3 > 0.008856 ? t3 : (t - 16 / 116) / 7.787; };
+  const x = fi(fx) * 0.95047, y = fi(fy), z = fi(fz) * 1.08883;
+  let r = x * 3.2406 + y * -1.5372 + z * -0.4986;
+  let g = x * -0.9689 + y * 1.8758 + z * 0.0415;
+  let bl = x * 0.0557 + y * -0.2040 + z * 1.0570;
+  const gm = v => v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055;
+  return [c255(gm(r) * 255), c255(gm(g) * 255), c255(gm(bl) * 255)];
+}
+// 彩度防護配色：灰色只准配灰豆；低彩度色禁止配到彩度被放大的豆。
+// 灰漸層被配成棕色/橄欖綠（彩度放大）是人眼最反感的錯誤。
+function bestBead(la, list) {
+  const C = Math.sqrt(la[1] * la[1] + la[2] * la[2]);
+  const srcHue = Math.atan2(la[2], la[1]);
+  // 低彩度分兩種：紅粉色相（腮紅、膚色調）是「刻意的淡色」→ 允許配同色相粉豆；
+  // 黃綠/藍色相的低彩度是「髒掉的灰」（陰影色偏）→ 硬性配灰豆。
+  // 中彩度禁止配到彩度被明顯放大的豆（灰配棕/橄欖是最刺眼的錯誤）。
+  let lim = Infinity, wc = 1, hueGate = 0;
+  if (C < 4) { lim = 8; wc = 2; }
+  else if (C < 12) {
+    const hdeg = srcHue * 180 / Math.PI;
+    if (hdeg > -35 && hdeg < 50) {          // 紅～粉～橘紅
+      lim = C + 8; hueGate = 40 * Math.PI / 180; wc = 1.5;
+    } else { lim = 8; wc = 2; }
+  } else if (C < 18) lim = C + 4;
+  let best = -1, bd = Infinity;
+  for (const i of list) {
+    const p = palette[i];
+    if (p.chroma > lim) continue;
+    if (hueGate && p.chroma > 8) {          // 灰豆不受色相閘限制
+      let dh = Math.abs(Math.atan2(p.lab[2], p.lab[1]) - srcHue);
+      if (dh > Math.PI) dh = 2 * Math.PI - dh;
+      if (dh > hueGate) continue;
+    }
+    const dd = labDist94(la, p, wc);
+    if (dd < bd) { bd = dd; best = i; }
+  }
+  if (best < 0) {   // 該彩度範圍沒有可用豆（極端停用組合）→ 放寬限制重找
+    for (const i of list) {
+      const dd = labDist94(la, palette[i]);
+      if (dd < bd) { bd = dd; best = i; }
+    }
+  }
+  return best;
+}
+
+function quantize(d, w, h, maxColors, dither) {
+  const enabled = [];
+  palette.forEach((p, i) => { if (p.enabled) enabled.push(i); });
+  if (!enabled.length) { alert('請至少啟用一個顏色！'); return null; }
+
+  const grid = new Int16Array(w * h).fill(-1);
+  const a = d.data;
+  const buf = new Float32Array(w * h * 3);
+  const alpha = new Uint8Array(w * h);
+  for (let i = 0, j = 0; i < w * h; i++, j += 4) {
+    buf[i * 3] = a[j]; buf[i * 3 + 1] = a[j + 1]; buf[i * 3 + 2] = a[j + 2];
+    alpha[i] = a[j + 3];
+  }
+  const cache = new Map();
+  const nearest = (r, g, b) => {
+    const key = (r << 16) | (g << 8) | b;
+    let v = cache.get(key);
+    if (v !== undefined) return v;
+    const best = bestBead(rgb2lab(r, g, b), enabled);
+    cache.set(key, best);
+    return best;
+  };
+  const addErr = (x, y, er, eg, eb, f) => {
+    if (x < 0 || x >= w || y < 0 || y >= h) return;
+    const i = y * w + x;
+    if (alpha[i] < 128) return;
+    buf[i * 3] += er * f; buf[i * 3 + 1] += eg * f; buf[i * 3 + 2] += eb * f;
+  };
+  for (let y = 0; y < h; y++) {
+    const ltr = !dither || y % 2 === 0;   // 蛇行掃描
+    for (let k = 0; k < w; k++) {
+      const x = ltr ? k : w - 1 - k;
+      const i = y * w + x;
+      if (alpha[i] < 128) continue;
+      const r = Math.round(c255(buf[i * 3]));
+      const g = Math.round(c255(buf[i * 3 + 1]));
+      const b = Math.round(c255(buf[i * 3 + 2]));
+      const pi = nearest(r, g, b);
+      grid[i] = pi;
+      if (dither) {
+        const p = palette[pi];
+        const er = r - p.r, eg = g - p.g, eb = b - p.b;
+        const dir = ltr ? 1 : -1;
+        addErr(x + dir, y, er, eg, eb, 7 / 16);
+        addErr(x - dir, y + 1, er, eg, eb, 3 / 16);
+        addErr(x, y + 1, er, eg, eb, 5 / 16);
+        addErr(x + dir, y + 1, er, eg, eb, 1 / 16);
+      }
+    }
+  }
+  if (maxColors > 0) mergeColors(grid, maxColors);
+  return grid;
+}
+
+function mergeColors(grid, max) {
+  for (;;) {
+    const counts = new Map();
+    for (const v of grid) if (v >= 0) counts.set(v, (counts.get(v) || 0) + 1);
+    if (counts.size <= max) break;
+    let least = -1, lc = Infinity;
+    for (const [k, c] of counts) if (c < lc) { lc = c; least = k; }
+    const p = palette[least];
+    let best = -1, bd = Infinity;
+    for (const k of counts.keys()) {
+      if (k === least) continue;
+      const dd = colorDist(p.r, p.g, p.b, palette[k]);
+      if (dd < bd) { bd = dd; best = k; }
+    }
+    if (best < 0) break;
+    for (let i = 0; i < grid.length; i++) if (grid[i] === least) grid[i] = best;
+  }
+}
+
+/* ============ AI 重繪（Gemini 圖生圖） ============ */
+async function aiRedraw() {
+  const key = $('gemKey').value.trim();
+  if (!key) { alert('請先貼上 Gemini API Key（到 aistudio.google.com 免費申請）'); return; }
+  if (!state.img) { alert('請先載入圖片'); return; }
+  try { localStorage.setItem('gemKey', key); } catch (e) {}
+  const img = state.img;
+  const sc = Math.min(1, 1024 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(2, Math.round(img.width * sc));
+  c.height = Math.max(2, Math.round(img.height * sc));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const b64 = c.toDataURL('image/png').split(',')[1];
+  const model = $('gemModel').value;
+  const btn = $('btnAIRedraw');
+  btn.disabled = true;
+  btn.textContent = '⏳ AI 重繪中…（約 10~30 秒）';
+  try {
+    const resp = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + model +
+      ':generateContent?key=' + encodeURIComponent(key), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [
+          { text: $('gemPrompt').value },
+          { inline_data: { mime_type: 'image/png', data: b64 } },
+        ] }],
+      }),
+    });
+    if (!resp.ok) {
+      const body = (await resp.text()).slice(0, 300);
+      throw new Error('API 回應 ' + resp.status + '（' +
+        (resp.status === 400 ? 'Key 或請求格式有誤' :
+         resp.status === 403 ? 'Key 無效或無權限' :
+         resp.status === 429 ? '額度用完，稍後再試或換模型' : '伺服器錯誤') + '）\n' + body);
+    }
+    const data = await resp.json();
+    const parts = (data.candidates && data.candidates[0] &&
+                   data.candidates[0].content && data.candidates[0].content.parts) || [];
+    const imgPart = parts.find(p => p.inlineData || p.inline_data);
+    if (!imgPart) {
+      const txt = parts.map(p => p.text).filter(Boolean).join(' ');
+      throw new Error('模型未回傳圖片' + (txt ? '，回覆：' + txt.slice(0, 200) : '，請調整提示詞再試'));
+    }
+    const pd = imgPart.inlineData || imgPart.inline_data;
+    const out = new Image();
+    out.onload = () => {
+      state.img = out;
+      $('thumb').src = out.src;
+      $('thumb').style.display = 'block';
+      $('denoiseAmt').value = 0;          // AI 輸出已乾淨，不需降噪
+      $('denoiseAmtv').textContent = '0';
+      state.edited = false;
+      state.processedDirty = true;
+      clearLayers();
+      runStage1();
+    };
+    out.src = 'data:' + (pd.mimeType || pd.mime_type || 'image/png') + ';base64,' + pd.data;
+  } catch (e) {
+    alert('AI 重繪失敗：' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '✨ AI 重繪';
+  }
+}
+$('btnAIRedraw').addEventListener('click', aiRedraw);
+$('btnAIStudio').addEventListener('click', async () => {
+  const p = $('gemPrompt').value;
+  let copied = false;
+  try { await navigator.clipboard.writeText(p); copied = true; } catch (e) {}
+  if (!copied) {
+    const ta = $('gemPrompt');
+    ta.select();
+    copied = document.execCommand && document.execCommand('copy');
+  }
+  window.open('https://aistudio.google.com/prompts/new_chat', '_blank');
+  alert((copied ? '提示詞已複製到剪貼簿。' : '請手動複製上面的提示詞。') +
+    '\n\n在 AI Studio 網頁：\n1. 模型選 Nano Banana（影像生成）\n2. 上傳你的原圖\n3. 貼上提示詞送出\n4. 生成後下載圖片，拖回本頁即可');
+});
+try { $('gemKey').value = localStorage.getItem('gemKey') || ''; } catch (e) {}
+
+/* ============ 第一階段：修圖 ============ */
+function showStage(s) {
+  state.stage = s;
+  $('previewStack').style.display = s === 'edit' ? 'block' : 'none';
+  $('boardStack').style.display = s === 'edit' ? 'none' : 'inline-block';
+}
+
+// 修圖手繪圖層：base = 參數處理結果；paint = 手繪顏色層；erase = 擦透明遮罩。
+// 合成順序 base − erase ＋ paint，所以調整修圖參數只重算 base，手繪不會消失。
+let stage1Base = null, stage1Paint = null, stage1Erase = null;
+
+function ensureLayers(w, h) {
+  if (!stage1Paint || stage1Paint.width !== w || stage1Paint.height !== h) {
+    stage1Paint = document.createElement('canvas');
+    stage1Paint.width = w; stage1Paint.height = h;
+    stage1Erase = document.createElement('canvas');
+    stage1Erase.width = w; stage1Erase.height = h;
+    state.stage1Undo = [];
+  }
+}
+function clearLayers() {
+  stage1Base = null; stage1Paint = null; stage1Erase = null;
+  state.stage1Undo = [];
+}
+
+function compositeProcessed() {
+  const b = stage1Base;
+  if (!b) return;
+  const c = document.createElement('canvas');
+  c.width = b.width; c.height = b.height;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(b, 0, 0);
+  if (stage1Erase) {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.drawImage(stage1Erase, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (stage1Paint) ctx.drawImage(stage1Paint, 0, 0);
+  state.processedCanvas = c;
+  state.processedDirty = false;
+  state.processedSrc = state.img;
+  renderPreview();
+}
+
+function runStage1() {
+  if (!state.img) return;
+  const img = state.img;
+  const sc = Math.min(1, 640 / Math.max(img.width, img.height));   // 工作解析度上限 640
+  const pw = Math.max(2, Math.round(img.width * sc));
+  const ph = Math.max(2, Math.round(img.height * sc));
+  const d = downscale(img, pw, ph);
+  const passes = +$('denoiseAmt').value;
+  for (let p = 0; p < passes; p++) denoiseImage(d, pw, ph);
+  const shAmt = +$('sharpen').value;
+  if (shAmt > 0) sharpenImage(d, pw, ph, shAmt / 100);
+  if ($('autoLv').checked) autoLevels(d);
+  applyAdjust(d);
+  if ($('rmBg').checked) removeBg(d, pw, ph, +$('bgTol').value);
+  const c = document.createElement('canvas');
+  c.width = pw; c.height = ph;
+  c.getContext('2d').putImageData(d, 0, 0);
+  stage1Base = c;
+  ensureLayers(pw, ph);
+  compositeProcessed();
+}
+
+function renderPreview() {
+  const c = state.processedCanvas;
+  if (!c) return;
+  showStage('edit');
+  const pv = $('preview');
+  const wrap = $('boardWrap');
+  const f = Math.max(0.4, Math.min(3,
+    (wrap.clientWidth - 48) / c.width, (wrap.clientHeight - 48) / c.height));
+  pv.width = c.width; pv.height = c.height;
+  pv.style.width = Math.round(c.width * f) + 'px';
+  pv.style.height = Math.round(c.height * f) + 'px';
+  const ctx = pv.getContext('2d');
+  const cs = 8;   // 透明區畫棋盤格
+  for (let y = 0; y < c.height; y += cs) {
+    for (let x = 0; x < c.width; x += cs) {
+      ctx.fillStyle = ((x / cs + y / cs) % 2) ? '#e4e4e4' : '#f7f7f7';
+      ctx.fillRect(x, y, cs, cs);
+    }
+  }
+  ctx.drawImage(c, 0, 0);
+  $('stSize').textContent = '第一階段修圖預覽：調整左側「修圖」參數，滿意後按「修圖完成 → 產生拼豆圖」';
+  $('stCoord').textContent = '';
+  $('stColor').textContent = '';
+}
+
+/* ---- 修圖階段手繪 ---- */
+function setPTool(t) {
+  state.pTool = t;
+  document.querySelectorAll('.ptool').forEach(b =>
+    b.classList.toggle('active', b.dataset.ptool === t));
+  $('preview').style.cursor = t === 'view' ? 'default' : 'crosshair';
+}
+document.querySelectorAll('.ptool').forEach(b =>
+  b.addEventListener('click', () => setPTool(b.dataset.ptool)));
+$('pSize').addEventListener('input', () => { $('pSizev').textContent = $('pSize').value; });
+
+function pushStage1Undo() {
+  state.stage1Undo.push({
+    p: stage1Paint.getContext('2d').getImageData(0, 0, stage1Paint.width, stage1Paint.height),
+    e: stage1Erase.getContext('2d').getImageData(0, 0, stage1Erase.width, stage1Erase.height),
+  });
+  if (state.stage1Undo.length > 15) state.stage1Undo.shift();
+}
+function stage1UndoPop() {
+  const s = state.stage1Undo.pop();
+  if (!s || !stage1Paint) return;
+  stage1Paint.getContext('2d').putImageData(s.p, 0, 0);
+  stage1Erase.getContext('2d').putImageData(s.e, 0, 0);
+  compositeProcessed();
+}
+$('btnPUndo').addEventListener('click', stage1UndoPop);
+
+const pvEl = $('preview');
+let pDrawing = false, pLast = null;
+function pvPos(e) {
+  const rect = pvEl.getBoundingClientRect();
+  return [(e.clientX - rect.left) * (pvEl.width / rect.width),
+          (e.clientY - rect.top) * (pvEl.height / rect.height)];
+}
+function strokeSeg(a, b) {
+  const size = +$('pSize').value;
+  const seg = (ctx, style, op) => {
+    ctx.globalCompositeOperation = op || 'source-over';
+    ctx.strokeStyle = style;
+    ctx.lineWidth = size;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+  };
+  if (state.pTool === 'brush') {
+    seg(stage1Paint.getContext('2d'), $('pColor').value);
+    seg(stage1Erase.getContext('2d'), '#000', 'destination-out');  // 筆刷蓋回被擦掉的區域
+  } else if (state.pTool === 'erase') {
+    seg(stage1Erase.getContext('2d'), '#000');
+    seg(stage1Paint.getContext('2d'), '#000', 'destination-out');
+  }
+  compositeProcessed();
+}
+pvEl.addEventListener('pointerdown', e => {
+  if (!stage1Base || state.pTool === 'view' || e.button !== 0) return;
+  e.preventDefault();
+  const pos = pvPos(e);
+  if (state.pTool === 'pick') {
+    const px = state.processedCanvas.getContext('2d')
+      .getImageData(clamp(Math.round(pos[0]), 0, pvEl.width - 1),
+                    clamp(Math.round(pos[1]), 0, pvEl.height - 1), 1, 1).data;
+    if (px[3] > 10) {
+      $('pColor').value = '#' + [px[0], px[1], px[2]]
+        .map(v => v.toString(16).padStart(2, '0')).join('');
+      setPTool('brush');
+    }
+    return;
+  }
+  pushStage1Undo();
+  pDrawing = true;
+  pLast = pos;
+  pvEl.setPointerCapture(e.pointerId);
+  strokeSeg(pos, pos);
+});
+pvEl.addEventListener('pointermove', e => {
+  if (!pDrawing) return;
+  const pos = pvPos(e);
+  strokeSeg(pLast, pos);
+  pLast = pos;
+});
+pvEl.addEventListener('pointerup', () => { pDrawing = false; });
+
+let prevTimer = null;
+function schedulePreview() {
+  state.processedDirty = true;
+  if (!state.img) return;
+  clearTimeout(prevTimer);
+  prevTimer = setTimeout(runStage1, 300);
+}
+
+function ensureProcessed() {
+  if (!state.img) return false;
+  if (!state.processedCanvas || state.processedDirty || state.processedSrc !== state.img) runStage1();
+  return !!state.processedCanvas;
+}
+
+/* ============ 第二階段：產生拼豆圖 ============ */
+function generate(confirmNeeded, skipUndo) {
+  if (!state.img) { alert('請先載入圖片'); return; }
+  if (confirmNeeded && state.edited &&
+      !confirm('重新轉換會覆蓋你手動編輯的內容，確定繼續？')) return;
+  if (!ensureProcessed()) return;
+  const srcC = state.processedCanvas;
+  const w = clamp(parseInt($('inW').value) || 50, 2, 300);
+  let h;
+  if ($('lockRatio').checked) {
+    h = clamp(Math.round(w * srcC.height / srcC.width), 1, 300);
+    $('inH').value = h;
+  } else {
+    h = clamp(parseInt($('inH').value) || w, 2, 300);
+  }
+  $('inW').value = w; $('inWr').value = clamp(w, 8, 200);
+  const d = $('sampleMode').value === 'sharp'
+    ? downscaleDominant(srcC, w, h, +$('detailKeep').value)
+    : downscale(srcC, w, h);
+  const simp = $('autoK').checked ? 'auto' : +$('simplify').value;
+  if (simp === 'auto' || simp > 0) kmeansSimplify(d, w, h, simp);
+  const grid = quantize(d, w, h, +$('maxColors').value, $('dither').checked && simp === 0);
+  if (!grid) return;
+  if ($('despeckle').checked) despeckleGrid(grid, w, h);
+  if (!skipUndo) pushUndo();
+  state.gridW = w; state.gridH = h; state.grid = grid;
+  state.edited = false;
+  showStage('bead');
+  fitZoom();
+  render();
+  updateStats();
+}
+$('btnGen').addEventListener('click', () => generate(true));
+$('btnToBead').addEventListener('click', () => generate(true));
+
+// 未手動編輯前，改設定即時重轉（debounce）
+let autoTimer = null;
+function autoRegen() {
+  if (!state.img || state.edited) return;
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(() => generate(false), 250);
+}
+// 第一階段（修圖）控制 → 即時更新修圖預覽
+for (const id of ['adjB', 'adjC', 'adjS', 'bgTol', 'denoiseAmt', 'sharpen']) {
+  $(id).addEventListener('input', () => { $(id + 'v').textContent = $(id).value; schedulePreview(); });
+}
+$('rmBg').addEventListener('change', schedulePreview);
+$('autoLv').addEventListener('change', schedulePreview);
+// 第二階段（轉換）控制 → 重新轉換
+$('simplify').addEventListener('input', () => { $('simplifyv').textContent = $('simplify').value; autoRegen(); });
+$('detailKeep').addEventListener('input', () => { $('detailKeepv').textContent = $('detailKeep').value; autoRegen(); });
+$('dither').addEventListener('change', autoRegen);
+$('despeckle').addEventListener('change', autoRegen);
+$('sampleMode').addEventListener('change', autoRegen);
+$('autoK').addEventListener('change', autoRegen);
+$('maxColors').addEventListener('change', autoRegen);
+$('lockRatio').addEventListener('change', autoRegen);
+$('inW').addEventListener('change', () => { $('inWr').value = clamp(+$('inW').value, 8, 200); autoRegen(); });
+$('inWr').addEventListener('input', () => { $('inW').value = $('inWr').value; autoRegen(); });
+$('inH').addEventListener('change', () => { if (!$('lockRatio').checked) autoRegen(); });
+
+/* ============ 復原 / 重做 ============ */
+function snapshot() {
+  return state.grid
+    ? { w: state.gridW, h: state.gridH, grid: state.grid.slice(), sys: currentSys }
+    : null;
+}
+function pushUndo() {
+  const s = snapshot();
+  if (!s) return;
+  state.undoStack.push(s);
+  if (state.undoStack.length > 40) state.undoStack.shift();
+  state.redoStack.length = 0;
+}
+function restore(s) {
+  if (s.sys && s.sys !== currentSys) {
+    currentSys = s.sys;
+    palette = getPalette(s.sys);
+    $('palSys').value = s.sys;
+    state.selected = darkestIndex(palette);
+    buildPalette();
+  }
+  state.gridW = s.w; state.gridH = s.h; state.grid = s.grid;
+  render(); updateStats();
+}
+
+function switchPaletteSystem(sys) {
+  if (sys === currentSys) return;
+  pushUndo();                      // 以舊色票系統快照，可復原
+  const old = palette;
+  currentSys = sys;
+  palette = getPalette(sys);
+  state.selected = darkestIndex(palette);
+  buildPalette();
+  if (!state.grid) return;
+  if (state.img && !state.edited) {
+    generate(false, true);         // 直接從原圖以新色票重轉，品質最好
+  } else {
+    // 保留手動編輯：把每個舊色映射到新色票中最接近的顏色
+    const map = new Map();
+    for (let i = 0; i < state.grid.length; i++) {
+      const v = state.grid[i];
+      if (v < 0) continue;
+      let nv = map.get(v);
+      if (nv === undefined) {
+        const p = old[v];
+        let best = 0, bd = Infinity;
+        for (let j = 0; j < palette.length; j++) {
+          const dd = colorDist(p.r, p.g, p.b, palette[j]);
+          if (dd < bd) { bd = dd; best = j; }
+        }
+        nv = best;
+        map.set(v, nv);
+      }
+      state.grid[i] = nv;
+    }
+    state.edited = true;
+    render(); updateStats();
+  }
+}
+$('palSys').addEventListener('change', () => switchPaletteSystem($('palSys').value));
+function undo() {
+  if (!state.undoStack.length) return;
+  const cur = snapshot();
+  if (cur) state.redoStack.push(cur);
+  restore(state.undoStack.pop());
+  state.edited = true;
+}
+function redo() {
+  if (!state.redoStack.length) return;
+  const cur = snapshot();
+  if (cur) state.undoStack.push(cur);
+  restore(state.redoStack.pop());
+  state.edited = true;
+}
+$('btnUndo').addEventListener('click', undo);
+$('btnRedo').addEventListener('click', redo);
+
+/* ============ 繪製 ============ */
+function paintBoard(ctx, cs, m, withRulers) {
+  const w = state.gridW, h = state.gridH;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, m + w * cs + 8, m + h * cs + 8);
+  for (let gy = 0; gy < h; gy++)
+    for (let gx = 0; gx < w; gx++)
+      drawBead(ctx, gx, gy, cs, m);
+  if (state.showGrid) {
+    for (let i = 0; i <= w; i++) {
+      ctx.strokeStyle = i % 10 === 0 ? '#8a8f99' : '#dcdfe4';
+      ctx.lineWidth = i % 10 === 0 ? 1.4 : 1;
+      ctx.beginPath();
+      ctx.moveTo(m + i * cs + .5, m);
+      ctx.lineTo(m + i * cs + .5, m + h * cs);
+      ctx.stroke();
+    }
+    for (let i = 0; i <= h; i++) {
+      ctx.strokeStyle = i % 10 === 0 ? '#8a8f99' : '#dcdfe4';
+      ctx.lineWidth = i % 10 === 0 ? 1.4 : 1;
+      ctx.beginPath();
+      ctx.moveTo(m, m + i * cs + .5);
+      ctx.lineTo(m + w * cs, m + i * cs + .5);
+      ctx.stroke();
+    }
+  }
+  if (withRulers) {
+    ctx.fillStyle = '#667';
+    ctx.font = '10px sans-serif';
+    const step = cs >= 10 ? 5 : 10;
+    ctx.textAlign = 'center';
+    for (let i = step; i <= w; i += step) ctx.fillText(i, m + i * cs, m - 6);
+    ctx.textAlign = 'right';
+    for (let i = step; i <= h; i += step) ctx.fillText(i, m - 5, m + i * cs + 3);
+    ctx.textAlign = 'left';
+  }
+}
+
+function drawBead(ctx, gx, gy, cs, m) {
+  const px = m + gx * cs, py = m + gy * cs;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(px, py, cs, cs);
+  const v = state.grid[gy * state.gridW + gx];
+  if (v >= 0) {
+    const p = palette[v];
+    if (state.shape === 'square') {
+      ctx.fillStyle = p.hex;
+      ctx.fillRect(px + .5, py + .5, cs - 1, cs - 1);
+    } else {
+      ctx.fillStyle = p.hex;
+      ctx.beginPath();
+      ctx.arc(px + cs / 2, py + cs / 2, cs * 0.46, 0, 7);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,.18)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      if (cs >= 9) {  // 中孔
+        ctx.fillStyle = 'rgba(255,255,255,.85)';
+        ctx.beginPath();
+        ctx.arc(px + cs / 2, py + cs / 2, cs * 0.14, 0, 7);
+        ctx.fill();
+      }
+    }
+  } else if (state.showGrid) {  // 空格畫小點模擬釘板
+    ctx.fillStyle = '#e8eaee';
+    ctx.beginPath();
+    ctx.arc(px + cs / 2, py + cs / 2, Math.max(1, cs * 0.1), 0, 7);
+    ctx.fill();
+  }
+}
+
+// 單格重繪（畫筆用，避免整板重繪）
+function redrawCell(gx, gy) {
+  const cs = state.cell;
+  drawBead(boardCtx, gx, gy, cs, MARGIN);
+  if (state.showGrid) {
+    const px = MARGIN + gx * cs, py = MARGIN + gy * cs;
+    const vs = [[gx, px + .5, py, py + cs, true], [gx + 1, px + cs + .5, py, py + cs, true]];
+    for (const [i, x0, y0, y1] of vs) {
+      boardCtx.strokeStyle = i % 10 === 0 ? '#8a8f99' : '#dcdfe4';
+      boardCtx.lineWidth = i % 10 === 0 ? 1.4 : 1;
+      boardCtx.beginPath(); boardCtx.moveTo(x0, y0); boardCtx.lineTo(x0, y1); boardCtx.stroke();
+    }
+    const hs = [[gy, py + .5], [gy + 1, py + cs + .5]];
+    for (const [i, y0] of hs) {
+      boardCtx.strokeStyle = i % 10 === 0 ? '#8a8f99' : '#dcdfe4';
+      boardCtx.lineWidth = i % 10 === 0 ? 1.4 : 1;
+      boardCtx.beginPath(); boardCtx.moveTo(px, y0); boardCtx.lineTo(px + cs, y0); boardCtx.stroke();
+    }
+  }
+}
+
+function render() {
+  if (!state.grid) return;
+  const cs = state.cell;
+  const W = MARGIN + state.gridW * cs + 8;
+  const H = MARGIN + state.gridH * cs + 8;
+  const dpr = window.devicePixelRatio || 1;
+  const board = $('board'), ov = $('overlay');
+  board.width = W * dpr; board.height = H * dpr;
+  board.style.width = W + 'px'; board.style.height = H + 'px';
+  ov.width = W * dpr; ov.height = H * dpr;
+  ov.style.width = W + 'px'; ov.style.height = H + 'px';
+  boardCtx = board.getContext('2d');
+  boardCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ov.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  paintBoard(boardCtx, cs, MARGIN, true);
+}
+
+function fitZoom() {
+  const wrap = $('boardWrap');
+  const availW = wrap.clientWidth - MARGIN - 40;
+  const availH = wrap.clientHeight - MARGIN - 40;
+  const cs = clamp(Math.floor(Math.min(availW / state.gridW, availH / state.gridH)), 4, 36);
+  state.cell = cs;
+  $('zoom').value = cs;
+}
+$('zoom').addEventListener('input', () => { state.cell = +$('zoom').value; render(); });
+$('btnFit').addEventListener('click', () => { fitZoom(); render(); });
+$('showGrid').addEventListener('change', () => { state.showGrid = $('showGrid').checked; render(); });
+$('shape').addEventListener('change', () => { state.shape = $('shape').value; render(); });
+
+/* ============ 用量統計 ============ */
+function updateStats() {
+  const body = $('statsBody');
+  body.innerHTML = '';
+  if (!state.grid) { $('totalLine').textContent = '總計：0 顆'; return; }
+  const counts = new Map();
+  let total = 0;
+  for (const v of state.grid) {
+    if (v < 0) continue;
+    counts.set(v, (counts.get(v) || 0) + 1);
+    total++;
+  }
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  for (const [pi, cnt] of sorted) {
+    const p = palette[pi];
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      `<td><span class="stSw" style="background:${p.hex}"></span></td>` +
+      `<td>${p.code}</td><td>${p.name.split(' ')[0]}</td>` +
+      `<td class="cnt">${cnt}</td>`;
+    tr.addEventListener('click', () => selectColor(pi));
+    body.appendChild(tr);
+  }
+  $('totalLine').textContent = `總計：${total} 顆／${counts.size} 色`;
+  const cmW = (state.gridW * 0.5).toFixed(1), cmH = (state.gridH * 0.5).toFixed(1);
+  $('stSize').textContent =
+    `尺寸：${state.gridW}×${state.gridH} 豆（5mm 中豆約 ${cmW}×${cmH} cm）` +
+    (total > 15000 ? '　⚠ 豆數偏多，像素風建議寬度 50–80' : '');
+}
+
+/* ============ 調色盤 UI ============ */
+function buildPalette() {
+  const grid = $('palGrid');
+  grid.innerHTML = '';
+  // 透明（清除）：可搭配畫筆/油漆桶/直線整區清除，滴管點空格也會選到它
+  const t = document.createElement('div');
+  t.className = 'sw transp' + (state.selected === -1 ? ' sel' : '');
+  t.title = '透明（清除）';
+  t.addEventListener('click', () => { if (!state.paletteMode) selectColor(-1); });
+  grid.appendChild(t);
+  palette.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'sw' + (p.enabled ? '' : ' off') + (i === state.selected ? ' sel' : '');
+    d.style.background = p.hex;
+    d.title = `${p.code} ${p.name}`;
+    d.addEventListener('click', () => {
+      if (state.paletteMode) {
+        p.enabled = !p.enabled;
+        buildPalette();
+      } else {
+        selectColor(i);
+      }
+    });
+    grid.appendChild(d);
+  });
+  const cur = $('curSw');
+  if (state.selected === -1) {
+    cur.className = 'transp';
+    cur.style.background = '';
+    $('curName').textContent = '透明（清除）';
+  } else {
+    cur.className = '';
+    const p = palette[state.selected];
+    cur.style.background = p.hex;
+    $('curName').textContent = `${p.code} ${p.name}`;
+  }
+}
+function selectColor(i) {
+  state.selected = i;
+  setTool('paint');
+  buildPalette();
+}
+$('btnPalMode').addEventListener('click', () => {
+  state.paletteMode = !state.paletteMode;
+  $('btnPalMode').textContent = '停用色模式：' + (state.paletteMode ? '開' : '關');
+  $('btnPalMode').classList.toggle('active', state.paletteMode);
+});
+$('btnPalAll').addEventListener('click', () => { palette.forEach(p => p.enabled = true); buildPalette(); autoRegen(); });
+$('btnPalNone').addEventListener('click', () => { palette.forEach(p => p.enabled = false); buildPalette(); });
+
+/* ============ 編輯工具 ============ */
+function setTool(t) {
+  state.tool = t;
+  document.querySelectorAll('.tool').forEach(b =>
+    b.classList.toggle('active', b.dataset.tool === t));
+}
+document.querySelectorAll('.tool').forEach(b =>
+  b.addEventListener('click', () => setTool(b.dataset.tool)));
+
+function cellFromEvent(e) {
+  const rect = $('board').getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const gx = Math.floor((mx - MARGIN) / state.cell);
+  const gy = Math.floor((my - MARGIN) / state.cell);
+  if (gx < 0 || gx >= state.gridW || gy < 0 || gy >= state.gridH) return null;
+  return [gx, gy];
+}
+
+let stroking = false, lastCell = null, lineStart = null;
+
+function drawLinePreview(c0, c1) {
+  const ov = $('overlay');
+  const ctx = ov.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, ov.width, ov.height);
+  const cs = state.cell;
+  ctx.globalAlpha = 0.65;
+  const erase = state.selected < 0;
+  ctx.fillStyle = erase ? '#ffffff' : palette[state.selected].hex;
+  ctx.strokeStyle = '#e04040';
+  for (const [x, y] of lineCells(c0[0], c0[1], c1[0], c1[1])) {
+    ctx.fillRect(MARGIN + x * cs + 1, MARGIN + y * cs + 1, cs - 2, cs - 2);
+    if (erase) ctx.strokeRect(MARGIN + x * cs + 1.5, MARGIN + y * cs + 1.5, cs - 3, cs - 3);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function applyPaint(gx, gy) {
+  const idx = state.tool === 'eraser' ? -1 : state.selected;
+  const i = gy * state.gridW + gx;
+  if (state.grid[i] === idx) return;
+  state.grid[i] = idx;
+  state.edited = true;
+  redrawCell(gx, gy);
+}
+
+function lineCells(x0, y0, x1, y1) {  // Bresenham
+  const cells = [];
+  const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx - dy;
+  for (;;) {
+    cells.push([x0, y0]);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err;
+    if (e2 > -dy) { err -= dy; x0 += sx; }
+    if (e2 < dx) { err += dx; y0 += sy; }
+  }
+  return cells;
+}
+function paintLine(x0, y0, x1, y1) {
+  for (const [x, y] of lineCells(x0, y0, x1, y1)) applyPaint(x, y);
+}
+
+// 描邊：outward = 沿主體輪廓往外加一圈；否則把主體最外圈換成描邊色
+function outlineSubject(outward) {
+  if (!state.grid) { alert('尚未產生拼豆圖'); return; }
+  if (outward && state.selected < 0) { alert('外描邊請先選一個描邊顏色（透明無法描邊）'); return; }
+  pushUndo();
+  const w = state.gridW, h = state.gridH, g = state.grid;
+  const src = g.slice();
+  const col = state.selected;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (outward ? src[i] >= 0 : src[i] < 0) continue;
+      let adj = false;
+      for (let dy = -1; dy <= 1 && !adj; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue;
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || nx >= w || ny < 0 || ny >= h) {
+            if (!outward) { adj = true; break; }   // 內描邊：貼著板邊也算輪廓
+            continue;
+          }
+          const v = src[ny * w + nx];
+          if (outward ? v >= 0 : v < 0) { adj = true; break; }
+        }
+      }
+      if (adj) g[i] = col;
+    }
+  }
+  state.edited = true;
+  render();
+  updateStats();
+}
+$('btnOutlineOut').addEventListener('click', () => outlineSubject(true));
+$('btnOutlineIn').addEventListener('click', () => outlineSubject(false));
+
+// 整體變亮/變暗：每種使用中的顏色 → 亮度平移後最接近的色豆（保留色相），整批替換
+function shiftLightness(delta) {
+  if (!state.grid) { alert('尚未產生拼豆圖'); return; }
+  pushUndo();
+  const enabled = [];
+  palette.forEach((p, i) => { if (p.enabled) enabled.push(i); });
+  const list = enabled.length ? enabled : palette.map((_, i) => i);
+  const map = new Map();
+  let changed = false;
+  for (let i = 0; i < state.grid.length; i++) {
+    const v = state.grid[i];
+    if (v < 0) continue;
+    let nv = map.get(v);
+    if (nv === undefined) {
+      const p = palette[v];
+      const la = [clamp(p.lab[0] + delta, 0, 100), p.lab[1], p.lab[2]];
+      nv = bestBead(la, list);
+      if (nv < 0) nv = v;
+      map.set(v, nv);
+    }
+    if (nv !== v) { state.grid[i] = nv; changed = true; }
+  }
+  if (!changed) {
+    state.undoStack.pop();   // 沒有可換的更亮/更暗色，快照不留
+    return;
+  }
+  state.edited = true;
+  render();
+  updateStats();
+}
+$('btnLighter').addEventListener('click', () => shiftLightness(7));
+$('btnDarker').addEventListener('click', () => shiftLightness(-7));
+
+function floodFill(gx, gy) {
+  const w = state.gridW, h = state.gridH;
+  const target = state.grid[gy * w + gx];
+  const repl = state.selected;
+  if (target === repl) return;
+  const stack = [gy * w + gx];
+  while (stack.length) {
+    const i = stack.pop();
+    if (state.grid[i] !== target) continue;
+    state.grid[i] = repl;
+    const x = i % w, y = (i / w) | 0;
+    if (x > 0) stack.push(i - 1);
+    if (x < w - 1) stack.push(i + 1);
+    if (y > 0) stack.push(i - w);
+    if (y < h - 1) stack.push(i + w);
+  }
+  state.edited = true;
+  render();
+}
+
+const board = $('board');
+
+// Ctrl+滾輪：對準游標縮放（游標下的豆保持在原位）
+$('boardWrap').addEventListener('wheel', e => {
+  if (!state.grid || state.stage !== 'bead' || !e.ctrlKey) return;
+  e.preventDefault();
+  const wrap = $('boardWrap');
+  const rect = board.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const cs0 = state.cell;
+  const step = Math.max(1, Math.round(cs0 * 0.15));
+  const cs1 = clamp(cs0 + (e.deltaY < 0 ? step : -step), 4, 48);
+  if (cs1 === cs0) return;
+  const fx = (mx - MARGIN) / cs0, fy = (my - MARGIN) / cs0;
+  state.cell = cs1;
+  $('zoom').value = cs1;
+  render();
+  wrap.scrollLeft += fx * (cs1 - cs0);
+  wrap.scrollTop += fy * (cs1 - cs0);
+}, { passive: false });
+
+// 滾輪中鍵拖曳：平移畫面
+let panning = null;
+board.addEventListener('pointerdown', e => {
+  if (e.button === 1) {
+    e.preventDefault();
+    panning = [e.clientX, e.clientY];
+    board.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (!state.grid || e.button !== 0) return;
+  const c = cellFromEvent(e);
+  if (!c) return;
+  e.preventDefault();
+  if (state.tool === 'eyedrop') {
+    selectColor(state.grid[c[1] * state.gridW + c[0]]);   // 空格 → 選到「透明」
+    return;
+  }
+  if (state.tool === 'fill') {
+    pushUndo();
+    floodFill(c[0], c[1]);
+    updateStats();
+    return;
+  }
+  if (state.tool === 'line') {
+    lineStart = c;
+    board.setPointerCapture(e.pointerId);
+    drawLinePreview(c, c);
+    return;
+  }
+  pushUndo();
+  stroking = true;
+  lastCell = c;
+  applyPaint(c[0], c[1]);
+  board.setPointerCapture(e.pointerId);
+});
+board.addEventListener('pointermove', e => {
+  if (panning) {
+    const wrap = $('boardWrap');
+    wrap.scrollLeft -= e.clientX - panning[0];
+    wrap.scrollTop -= e.clientY - panning[1];
+    panning = [e.clientX, e.clientY];
+    return;
+  }
+  const c = cellFromEvent(e);
+  updateStatusCell(c);
+  if (lineStart) {
+    if (c) drawLinePreview(lineStart, c);
+    return;
+  }
+  drawHover(c);
+  if (!stroking || !c) return;
+  paintLine(lastCell[0], lastCell[1], c[0], c[1]);
+  lastCell = c;
+});
+board.addEventListener('pointerup', e => {
+  if (panning) { panning = null; return; }
+  if (lineStart) {
+    const c = cellFromEvent(e);
+    if (c) {
+      pushUndo();
+      paintLine(lineStart[0], lineStart[1], c[0], c[1]);
+      updateStats();
+    }
+    lineStart = null;
+    drawHover(null);
+    return;
+  }
+  if (stroking) { stroking = false; updateStats(); }
+});
+board.addEventListener('pointerleave', () => {
+  drawHover(null);
+  $('stCoord').textContent = '';
+  $('stColor').textContent = '';
+});
+
+function drawHover(c) {
+  const ov = $('overlay');
+  const ctx = ov.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, ov.width, ov.height);
+  if (!c || !state.grid) return;
+  const cs = state.cell;
+  ctx.strokeStyle = '#2f6fed';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(MARGIN + c[0] * cs + 1, MARGIN + c[1] * cs + 1, cs - 2, cs - 2);
+}
+function updateStatusCell(c) {
+  if (!c || !state.grid) { $('stCoord').textContent = ''; $('stColor').textContent = ''; return; }
+  $('stCoord').textContent = `座標：(${c[0] + 1}, ${c[1] + 1})`;
+  const v = state.grid[c[1] * state.gridW + c[0]];
+  $('stColor').textContent = v >= 0 ? `顏色：${palette[v].code} ${palette[v].name}` : '顏色：空';
+}
+
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.ctrlKey && e.key.toLowerCase() === 'z') {
+    e.preventDefault();
+    if (state.stage === 'edit') stage1UndoPop(); else undo();
+    return;
+  }
+  if (e.ctrlKey && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+  const map = { b: 'paint', g: 'fill', e: 'eraser', i: 'eyedrop', l: 'line' };
+  const t = map[e.key.toLowerCase()];
+  if (t) setTool(t);
+});
+
+/* ============ 匯出 ============ */
+function download(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+$('btnExportPNG').addEventListener('click', () => {
+  if (!state.grid) { alert('尚未產生拼豆圖'); return; }
+  const counts = new Map();
+  for (const v of state.grid) if (v >= 0) counts.set(v, (counts.get(v) || 0) + 1);
+  const used = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+
+  const cs = 20, m = 36;
+  const boardW = m + state.gridW * cs + 10;
+  const boardH = m + state.gridH * cs + 10;
+  const cols = 3, colW = 210, rowH = 24;
+  const legendRows = Math.ceil(used.length / cols);
+  const legendH = legendRows * rowH + 46;
+  const W = Math.max(boardW, cols * colW + 20);
+  const H = boardH + legendH;
+
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, W, H);
+
+  const savedCell = state.cell, savedGrid = state.showGrid;
+  state.showGrid = true;
+  paintBoard(ctx, cs, m, true);
+  state.showGrid = savedGrid;
+  state.cell = savedCell;
+
+  ctx.fillStyle = '#333';
+  ctx.font = 'bold 15px sans-serif';
+  let total = 0;
+  for (const [, n] of used) total += n;
+  ctx.fillText(`豆子用量（${state.gridW}×${state.gridH}，共 ${total} 顆／${used.length} 色）`, 12, boardH + 24);
+  ctx.font = '13px sans-serif';
+  used.forEach(([pi, cnt], k) => {
+    const p = palette[pi];
+    const x = 12 + (k % cols) * colW;
+    const y = boardH + 40 + Math.floor(k / cols) * rowH;
+    ctx.fillStyle = p.hex;
+    ctx.beginPath();
+    ctx.arc(x + 8, y + 8, 8, 0, 7);
+    ctx.fill();
+    ctx.strokeStyle = '#999';
+    ctx.stroke();
+    ctx.fillStyle = '#333';
+    ctx.fillText(`${p.code} ${p.name.split(' ')[0]} × ${cnt}`, x + 22, y + 12);
+  });
+  c.toBlob(b => download(b, 'perler-pattern.png'));
+});
+
+$('btnExportCSV').addEventListener('click', () => {
+  if (!state.grid) { alert('尚未產生拼豆圖'); return; }
+  const counts = new Map();
+  for (const v of state.grid) if (v >= 0) counts.set(v, (counts.get(v) || 0) + 1);
+  let csv = '﻿代碼,名稱,色碼,數量\n';
+  for (const [pi, cnt] of [...counts.entries()].sort((a, b) => b[1] - a[1])) {
+    const p = palette[pi];
+    csv += `${p.code},${p.name},${p.hex},${cnt}\n`;
+  }
+  download(new Blob([csv], { type: 'text/csv' }), 'bead-counts.csv');
+});
+
+$('btnSave').addEventListener('click', () => {
+  if (!state.grid) { alert('尚未產生拼豆圖'); return; }
+  const data = {
+    v: 2,
+    sys: currentSys,
+    w: state.gridW, h: state.gridH,
+    grid: Array.from(state.grid),
+    disabled: palette.filter(p => !p.enabled).map(p => p.code),
+  };
+  download(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'perler-project.json');
+});
+$('btnLoad').addEventListener('click', () => $('projInput').click());
+$('projInput').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const d = JSON.parse(ev.target.result);
+      if (!d.grid || !d.w || !d.h) throw new Error('格式錯誤');
+      pushUndo();
+      if (d.sys && PALETTE_SYSTEMS[d.sys] && d.sys !== currentSys) {
+        currentSys = d.sys;
+        palette = getPalette(d.sys);
+        $('palSys').value = d.sys;
+        state.selected = darkestIndex(palette);
+      }
+      state.gridW = d.w; state.gridH = d.h;
+      state.grid = Int16Array.from(d.grid);
+      if (Array.isArray(d.disabled)) {
+        palette.forEach(p => p.enabled = !d.disabled.includes(p.code));
+        buildPalette();
+      }
+      state.edited = true;
+      $('inW').value = d.w; $('inH').value = d.h;
+      showStage('bead');
+      fitZoom();
+      render();
+      updateStats();
+    } catch (err) {
+      alert('載入失敗：' + err.message);
+    }
+  };
+  reader.readAsText(f);
+  e.target.value = '';
+});
+
+/* ============ 初始化 ============ */
+state.selected = darkestIndex(palette);
+buildPalette();
+updateStats();
+</script>
+</body>
+</html>
